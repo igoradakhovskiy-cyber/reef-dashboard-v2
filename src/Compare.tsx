@@ -348,10 +348,11 @@ export default function Compare({ ds, idx, filters, basis, setBasis }: ScreenPro
 
   return (
     <div>
-      <Panel className="p-3 sm:p-4">
+      <Panel className="px-2.5 py-3 sm:px-3.5 sm:py-3.5">
         <PanelHead
-          className="px-2 pb-4 pt-2 sm:px-3"
-          title="Срез по периодам"
+          icon="compare"
+          className="px-2 pb-4 pt-1"
+          title="Показатели по периодам"
           sub={`Колонки — периоды, от свежего к старому. Нажмите на период, чтобы ниже открыть его кампании и креативы.`}
           right={
             <Chips<Mode>
@@ -375,7 +376,7 @@ export default function Compare({ ds, idx, filters, basis, setBasis }: ScreenPro
             <thead>
               <tr>
                 <th className="sticky left-0 z-20 w-[136px] min-w-[136px] bg-card px-2 pb-3 text-left align-bottom sm:w-[220px] sm:min-w-[220px] sm:px-3">
-                  <span className="text-[11.5px] font-bold text-stone">Показатель</span>
+                  <span className="text-[12px] font-[560] text-stone">Показатель</span>
                 </th>
                 {cols.map((c, i) => {
                   const on = i === sel
@@ -385,27 +386,25 @@ export default function Compare({ ds, idx, filters, basis, setBasis }: ScreenPro
                         type="button"
                         onClick={() => setSel(i)}
                         aria-pressed={on}
-                        className={`flex w-full flex-col items-end rounded-[18px] px-3 py-2.5 text-right transition-colors ${
-                          on
-                            ? 'bg-graphite text-white shadow-[0_10px_22px_-14px_rgba(18,18,17,.8)]'
-                            : 'bg-soft text-coal ring-1 ring-inset ring-black/[.04] hover:bg-[#e8e7e1]'
+                        className={`flex w-full flex-col items-end rounded-[10px] border px-3 py-2 text-right transition-colors ${
+                          on ? 'border-graphite bg-graphite text-white' : 'border-hair bg-white text-coal hover:bg-soft'
                         }`}
                       >
                         <span
-                          className={`mb-1 h-[18px] rounded-full px-1.5 text-[10px] font-bold leading-[18px] ${
-                            c.p.tag ? (on ? 'bg-white/15 text-white' : 'bg-white text-stone') : 'invisible'
+                          className={`mb-1 h-[18px] rounded-[5px] px-1.5 text-[10.5px] font-[560] leading-[18px] ${
+                            c.p.tag ? (on ? 'bg-white/15 text-white' : 'bg-soft text-stone') : 'invisible'
                           }`}
                         >
                           {c.p.tag || '·'}
                         </span>
                         <span
-                          className={`whitespace-nowrap font-display font-medium leading-tight ${
-                            monthly ? 'text-[19px]' : 'text-[15px]'
+                          className={`whitespace-nowrap font-[640] leading-tight tracking-[-0.02em] ${
+                            monthly ? 'text-[16px]' : 'text-[14px]'
                           }`}
                         >
                           {c.p.label}
                         </span>
-                        <span className={`text-[11px] font-semibold ${on ? 'text-white/65' : 'text-stone'}`}>
+                        <span className={`text-[11.5px] ${on ? 'text-white/65' : 'text-stone'}`}>
                           {c.p.sub}
                         </span>
                       </button>
@@ -457,12 +456,12 @@ export default function Compare({ ds, idx, filters, basis, setBasis }: ScreenPro
                             {r && r.n > 0 ? (
                               <span className="inline-flex items-center gap-1.5">
                                 <span
-                                  className="inline-grid h-[22px] min-w-[22px] place-items-center rounded-full px-1.5 text-[12px] font-bold"
+                                  className="inline-grid h-[22px] min-w-[22px] place-items-center rounded-[6px] px-1.5 text-[12px] font-semibold"
                                   style={{ background: tone, color: inkOn(tone) }}
                                 >
                                   {int(r.n)}
                                 </span>
-                                <span className="text-[12.5px] font-semibold text-stone">
+                                <span className="text-[12.5px] text-stone">
                                   {r.cost === null ? '' : moneySmart(r.cost)}
                                 </span>
                               </span>
@@ -486,7 +485,7 @@ export default function Compare({ ds, idx, filters, basis, setBasis }: ScreenPro
                                 {int(c.lost)}
                               </div>
                               {q > 0 && (
-                                <div className="text-[11px] font-semibold text-stone">{pct((c.lost / q) * 100, 1)} квалов</div>
+                                <div className="text-[11px] text-stone">{pct((c.lost / q) * 100, 1)} квалов</div>
                               )}
                             </>
                           ) : (
@@ -578,15 +577,15 @@ export default function Compare({ ds, idx, filters, basis, setBasis }: ScreenPro
       </Panel>
 
       {current && (
-        <div ref={detail} className="mt-8 scroll-mt-28">
+        <div ref={detail} className="mt-7 scroll-mt-24">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 px-1">
             <div className="flex items-end gap-3">
               <div>
-                <div className="text-[12px] font-semibold text-stone">
+                <div className="text-[12.5px] text-stone">
                   Что работало · {current.p.sub}
                   {filters.lang !== 'all' && ` · поток ${filters.lang.toUpperCase()}`}
                 </div>
-                <h2 className="font-display text-[30px] font-medium leading-tight text-coal">{current.p.label}</h2>
+                <h2 className="text-[21px] font-[650] leading-tight text-coal">{current.p.label}</h2>
               </div>
               <span className="mb-1.5 flex gap-1">
                 <StepButton
@@ -669,12 +668,12 @@ function Section({
         <td colSpan={span} className={`${first ? 'pt-1' : 'pt-7'} pb-2`}>
           {/* sticky inside the full-width cell: the title stays put while the periods scroll */}
           <div className="sticky left-0 flex w-max max-w-[calc(100vw-4rem)] flex-wrap items-center gap-x-3 gap-y-2 px-2 sm:px-3">
-            <span className="flex items-center gap-1.5 font-display text-[17px] font-medium text-coal">
+            <span className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-stone">
               {title}
               {hint && <InfoDot text={hint} />}
             </span>
             {right}
-            {sub && <span className="text-[12px] font-medium text-stone">{sub}</span>}
+            {sub && <span className="text-[12px] text-stone">{sub}</span>}
           </div>
         </td>
       </tr>
@@ -684,18 +683,15 @@ function Section({
 
 function LabelCell({ label, note, hint, qual = false }: { label: string; note?: string; hint?: string; qual?: boolean }) {
   return (
-    <td className="sticky left-0 z-10 border-b border-hair bg-card px-2 py-2.5 transition-colors group-hover:bg-[#f7f6f2] sm:px-3">
-      <div className="flex items-center gap-1.5 text-[13px] font-semibold leading-tight text-coal">
+    <td className="sticky left-0 z-10 border-b border-hair bg-card px-2 py-2.5 transition-colors group-hover:bg-soft sm:px-3">
+      <div className="flex items-center gap-1.5 text-[13.5px] font-[560] leading-tight text-coal">
         {qual && (
-          <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full"
-            style={{ background: M.qual.c, boxShadow: `inset 0 0 0 1px ${C.signalDeep}` }}
-          />
+          <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: M.qual.c }} />
         )}
         <span className="min-w-0">{label}</span>
         {hint && <InfoDot text={hint} />}
       </div>
-      {note && <div className="mt-0.5 text-[11px] font-medium leading-tight text-stone">{note}</div>}
+      {note && <div className="mt-0.5 text-[11.5px] leading-tight text-stone">{note}</div>}
     </td>
   )
 }
@@ -704,8 +700,8 @@ function LabelCell({ label, note, hint, qual = false }: { label: string; note?: 
 function Td({ on, children }: { on: boolean; children: ReactNode }) {
   return (
     <td
-      className="border-b border-hair bg-card px-3 py-2.5 text-right align-middle transition-colors group-hover:bg-[#f7f6f2]"
-      style={on ? { boxShadow: 'inset 0 0 0 999px rgba(46, 46, 44, 0.045)' } : undefined}
+      className="border-b border-hair bg-card px-3 py-2.5 text-right align-middle transition-colors group-hover:bg-soft"
+      style={on ? { boxShadow: 'inset 0 0 0 999px rgba(24, 24, 27, 0.035)' } : undefined}
     >
       {children}
     </td>
@@ -729,14 +725,10 @@ function LineRow({ line, cols, sel }: { line: Line; cols: Column[]; sel: number 
             ) : (
               <>
                 <span
-                  className={`inline-block text-[14.5px] font-semibold text-coal ${
-                    i === best ? '-mr-1.5 rounded-full px-1.5' : ''
+                  className={`inline-block text-[14px] font-semibold text-coal ${
+                    i === best ? '-mr-1.5 rounded-[6px] px-1.5' : ''
                   }`}
-                  style={
-                    i === best
-                      ? { background: M.qual.soft, boxShadow: `inset 0 0 0 1px ${C.signalDeep}55` }
-                      : undefined
-                  }
+                  style={i === best ? { background: M.qual.soft, color: M.qual.ink } : undefined}
                   title={i === best ? 'Лучший период по этому показателю' : undefined}
                 >
                   {line.fmt(v)}
@@ -760,7 +752,7 @@ function Delta({ cur, prev, better }: { cur: number; prev: number | null; better
   const abs = Math.abs(d)
   const txt = flat ? '0%' : `${d > 0 ? '+' : '−'}${abs < 10 ? num1(abs) : int(abs)}%`
   return (
-    <div className="flex h-4 items-center justify-end gap-0.5 text-[11px] font-bold" style={{ color }}>
+    <div className="flex h-4 items-center justify-end gap-0.5 text-[11px] font-semibold" style={{ color }}>
       {!flat && (
         <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden className={d > 0 ? '' : 'rotate-180'}>
           <path d="M4 1 7 6H1z" fill="currentColor" />
@@ -797,11 +789,11 @@ function OpenRow({
               <button
                 type="button"
                 onClick={() => onOpen(i)}
-                className="group/open inline-flex items-center gap-1.5 rounded-full bg-soft py-1 pl-3 pr-1 text-[13.5px] font-semibold text-coal
-                           ring-1 ring-inset ring-black/[.04] transition-colors hover:bg-graphite hover:text-white"
+                className="group/open inline-flex h-[30px] items-center gap-1.5 rounded-[8px] border border-hair2 bg-white pl-2.5 pr-1 text-[13px] font-semibold text-coal
+                           transition-colors hover:bg-soft"
               >
                 {int(n)}
-                <span className="grid h-6 w-6 place-items-center rounded-full bg-white text-coal transition-colors group-hover/open:bg-white/15 group-hover/open:text-white">
+                <span className="grid h-[22px] w-[22px] place-items-center rounded-[6px] bg-soft text-stone transition-colors group-hover/open:bg-graphite group-hover/open:text-white">
                   <Icon name="arrow" size={11} stroke={2.2} />
                 </span>
               </button>
@@ -833,8 +825,8 @@ function StepButton({
       disabled={disabled}
       aria-label={label}
       title={label}
-      className="grid h-9 w-9 place-items-center rounded-full bg-paper text-coal shadow-[0_4px_12px_-8px_rgba(18,18,17,.35)]
-                 transition-colors hover:bg-graphite hover:text-white disabled:pointer-events-none disabled:opacity-35"
+      className="grid h-8 w-8 place-items-center rounded-[9px] border border-hair2 bg-white text-coal
+                 transition-colors hover:bg-soft disabled:pointer-events-none disabled:opacity-35"
     >
       <Icon name="chevron" size={15} stroke={2.2} className={dir === 'older' ? 'rotate-180' : ''} />
     </button>
@@ -843,21 +835,18 @@ function StepButton({
 
 function Legend({ monthly }: { monthly: boolean }) {
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 px-2 text-[12px] font-medium text-stone sm:px-3">
+    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 px-2 text-[12px] text-stone sm:px-3">
       <span className="flex items-center gap-1.5">
-        <span
-          className="inline-block rounded-full px-1.5 text-[12px] font-semibold text-coal"
-          style={{ background: M.qual.soft, boxShadow: `inset 0 0 0 1px ${C.signalDeep}55` }}
-        >
+        <span className="inline-block rounded-[6px] px-1.5 text-[12px] font-semibold" style={{ background: M.qual.soft, color: M.qual.ink }}>
           $00
         </span>
         лучший период в строке
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="font-bold" style={{ color: STATUS.good.fg }}>
+        <span className="font-semibold" style={{ color: STATUS.good.fg }}>
           ▲ 12%
         </span>
-        <span className="font-bold" style={{ color: STATUS.bad.fg }}>
+        <span className="font-semibold" style={{ color: STATUS.bad.fg }}>
           ▼ 8%
         </span>
         изменение к периоду правее

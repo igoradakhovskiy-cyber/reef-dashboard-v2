@@ -1,108 +1,146 @@
 @import 'tailwindcss';
 
 /*
- * Redesign tokens. The page keeps the reference's warm grey and graphite band,
- * but everything that carries a number sits on a WHITE card with near-black
- * figures: the first pass put chalk cards on a fog page with light grey type,
- * and the numbers dissolved into one flat sheet. Colour stays restrained —
- * graphite for money, olive → signal for results (see theme.ts).
+ * v3 tokens: the look of the personal finance dashboard. A light SaaS frame —
+ * sidebar, sticky top bar, white cards with a 1px hairline and 14px corners —
+ * Inter everywhere, figures in tabular nums with tight tracking. The v2 token
+ * names are kept (coal, stone, fog …) so the screens did not have to learn new
+ * words; only their values moved. Meaning colours live in theme.ts.
  */
 @theme {
-  --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Jost', 'Manrope', sans-serif;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Inter', ui-sans-serif, system-ui, sans-serif;
 
-  --color-desk: #cbcac3;      /* behind the app frame */
-  --color-fog: #e2e1db;       /* app body, the folder tab */
-  --color-card: #ffffff;      /* every card */
-  --color-soft: #f1f0ec;      /* tiles inside cards, idle chips, table head */
-  --color-zebra: #f8f8f5;     /* every other table row */
-  --color-paper: #ffffff;     /* raised pills on the fog */
-  --color-hair: #e6e4de;      /* hairlines inside cards */
-  --color-graphite: #2e2e2c;  /* nav band, dark pills, active chips */
-  --color-graphite2: #454542; /* hover on graphite */
-  --color-coal: #121211;      /* numbers and primary text */
-  --color-stone: #4f4d48;     /* secondary text — dark enough to read at a glance */
-  --color-pebble: #8a8881;    /* tertiary text, dashes */
-  --color-signal: #e2f03a;    /* the one accent */
-  --color-ember: #c2502c;     /* over target, losses — brick, not traffic-light red */
-  --color-moss: #2f7d4f;      /* in target — forest */
+  --breakpoint-nav: 56.25rem; /* 900px: sidebar from here up, top nav below — as on the finance page */
+
+  --color-desk: #f1f2f4;      /* page behind the app frame */
+  --color-fog: #ffffff;       /* app body */
+  --color-side: #fafafa;      /* sidebar */
+  --color-card: #ffffff;
+  --color-soft: #f5f5f6;      /* tiles inside cards, idle segments, hover */
+  --color-soft2: #ececef;     /* tracks, active nav */
+  --color-zebra: #ffffff;
+  --color-paper: #ffffff;
+  --color-hair: #ececef;      /* hairlines */
+  --color-hair2: #e2e2e6;     /* edges of buttons and fields */
+  --color-graphite: #18181b;  /* primary buttons, pressed segments */
+  --color-graphite2: #3f3f46;
+  --color-coal: #18181b;      /* numbers and primary text */
+  --color-ink2: #3f3f46;
+  --color-stone: #71717a;     /* secondary text */
+  --color-pebble: #a1a1aa;    /* tertiary text, dashes */
+  --color-signal: #f0edfd;    /* highlight background (violet tint) — text on it stays ink */
+  --color-violet: #6a4ce2;    /* the qual */
+  --color-orange: #f47230;    /* spend */
+  --color-blue: #257de0;      /* leads */
+  --color-ember: #dc3c3d;     /* over target, losses */
+  --color-moss: #0aac23;      /* in target */
 }
 
 @layer base {
-  html { color-scheme: light; }
+  html { color-scheme: light; -webkit-text-size-adjust: 100%; }
   body {
     margin: 0;
     min-height: 100vh;
     background: var(--color-desk);
     color: var(--color-coal);
     font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    font-feature-settings: 'cv11', 'ss01';
     -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
   }
+  h1, h2, h3 { letter-spacing: -0.02em; text-wrap: balance; }
   :focus-visible {
-    outline: 2px solid var(--color-coal);
+    outline: 2px solid #257de0;
     outline-offset: 2px;
   }
+  /* A grid's single implicit column never grows past its container: a wide table
+     inside scrolls on its own instead of pushing the page sideways on a phone.
+     In the base layer, so any grid-cols-* utility still wins. */
+  .grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 .tabular { font-variant-numeric: tabular-nums; }
+/* big figures: Inter with tight tracking, the finance .kpi-v */
+.fig { font-variant-numeric: tabular-nums; letter-spacing: -0.035em; font-weight: 640; }
+.font-display { letter-spacing: -0.025em; }
 
-/* Card: white sheet with a hairline edge, lifted off the warm grey page. */
+/* Card: white sheet with a hairline edge — the finance .card */
 .panel {
   background: var(--color-card);
-  border-radius: 28px;
-  border: 1px solid rgba(18, 18, 17, 0.06);
-  box-shadow:
-    0 1px 2px rgba(18, 18, 17, 0.05),
-    0 14px 34px -22px rgba(18, 18, 17, 0.35);
+  border-radius: 14px;
+  border: 1px solid var(--color-hair);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
+  container-type: inline-size;
 }
 
-/* Remaining-to-plan fill: the hatched band from the reference charts. */
+/* Remaining-to-plan fill: the hatched band of the finance flow chart. */
 .hatch {
-  background-color: var(--color-soft);
-  background-image: repeating-linear-gradient(
-    135deg,
-    rgba(18, 18, 17, 0.13) 0 1.5px,
-    transparent 1.5px 6px
-  );
+  background-color: #fff;
+  background-image: repeating-linear-gradient(135deg, #e6e6ea 0 2px, transparent 2px 6px);
 }
 
-/* ---- tables: a grey head band, zebra rows, hover --------------------------- */
+/* the faint dot field in the corner of every KPI tile */
+.kpi-dots::after {
+  content: '';
+  position: absolute;
+  right: -10px;
+  top: 26px;
+  width: 120px;
+  height: 70px;
+  background-image: radial-gradient(#d9d9de 1.1px, transparent 1.3px);
+  background-size: 7px 7px;
+  -webkit-mask-image: radial-gradient(closest-side, #000 30%, transparent);
+  mask-image: radial-gradient(closest-side, #000 30%, transparent);
+  pointer-events: none;
+}
+
+/* ---- tables: muted head on white, hairline rows, grey hover — finance tables ---- */
 .tbl { border-collapse: separate; border-spacing: 0; }
 .tbl thead th {
-  background: var(--color-soft);
+  background: var(--color-card);
   color: var(--color-stone);
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font-size: 12px;
+  font-weight: 560;
+  border-bottom: 1px solid var(--color-hair);
+  white-space: nowrap;
 }
-.tbl thead th:first-child { border-radius: 14px 0 0 14px; }
-.tbl thead th:last-child { border-radius: 0 14px 14px 0; }
-.tbl tbody tr:nth-child(even) > td { background: var(--color-zebra); }
-.tbl tbody tr:hover > td { background: #f0efea; }
 .tbl tbody td { border-bottom: 1px solid var(--color-hair); }
-.tbl tfoot td { border-top: 2px solid var(--color-coal); font-weight: 700; }
+.tbl tbody tr:hover > td { background: var(--color-soft); }
+.tbl tfoot td { background: var(--color-soft); font-weight: 620; }
+.tbl tfoot tr td:first-child { border-radius: 10px 0 0 10px; }
+.tbl tfoot tr td:last-child { border-radius: 0 10px 10px 0; }
 
-/* ---- screen switching -------------------------------------------------- */
-@keyframes screen-from-right {
-  from { opacity: 0; transform: translateX(28px); }
-  to { opacity: 1; transform: none; }
+/* ---- hexagon (finance .hexwrap) ---- */
+.hexwrap { position: relative; }
+.hexwrap svg { display: block; }
+.hexwrap text { font-family: var(--font-sans); }
+.hexwrap .hv { font-size: 15px; font-weight: 650; fill: var(--color-coal); letter-spacing: -0.02em; }
+.hexwrap .hl { font-size: 10.5px; font-weight: 500; fill: var(--color-ink2); }
+.hexwrap path[data-i] { transition: opacity 0.15s; }
+.hexwrap:hover path[data-i]:not(:hover) { opacity: 0.55; }
+.hexblock { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px; align-items: center; }
+@container (max-width: 520px) {
+  .hexblock { grid-template-columns: 1fr; justify-items: center; gap: 16px; }
+  .hexblock > .hexside { width: 100%; }
 }
-@keyframes screen-from-left {
-  from { opacity: 0; transform: translateX(-28px); }
-  to { opacity: 1; transform: none; }
-}
+
+/* ---- screen switching ---- */
 @keyframes rise {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0.6; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
-.screen-right { animation: screen-from-right 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.screen-left { animation: screen-from-left 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.rise { animation: rise 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.rise { animation: rise 0.18s ease-out both; }
+.screen-right, .screen-left { animation: fade-in 0.2s ease-out both; }
 
 @keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgba(200, 216, 20, 0.6); }
-  100% { box-shadow: 0 0 0 14px rgba(200, 216, 20, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(106, 76, 226, 0.45); }
+  100% { box-shadow: 0 0 0 12px rgba(106, 76, 226, 0); }
 }
 .signal-pulse { animation: pulse-ring 2.4s ease-out infinite; }
 
@@ -114,20 +152,30 @@
   * { transition-duration: 0s !important; }
 }
 
-/* Browser autofill paints the password field light blue; keep it the white pill.
-   The ring lives on the wrapper, so the input's own box-shadow is free for this. */
+/* Browser autofill paints the password field light blue; keep the field's own grey. */
 .gate-input:-webkit-autofill,
 .gate-input:-webkit-autofill:hover,
 .gate-input:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 100px #fff inset;
+  -webkit-box-shadow: 0 0 0 100px #f5f5f6 inset;
   -webkit-text-fill-color: var(--color-coal);
   caret-color: var(--color-coal);
 }
 
-/* horizontal scrollers (tabs on mobile) without a visible bar */
+/* horizontal scrollers without a visible bar */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+/* top nav on phones: the last tab fades out, telling there is more to scroll.
+   Phones only — in the sidebar the same mask ate the counts on the right. */
+@media (max-width: 899.98px) {
+  .nav-fade {
+    -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent);
+    mask-image: linear-gradient(90deg, #000 82%, transparent);
+  }
+}
+
+/* date fields read as part of the button they sit in */
+input[type='date']::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #bdbbb4; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }

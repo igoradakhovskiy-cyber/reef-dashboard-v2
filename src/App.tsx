@@ -4,6 +4,7 @@ import {
   aggregate,
   buildIndex,
   buildPresets,
+  daysBetween,
   filterCrm,
   filterRows,
   geoTable,
@@ -12,19 +13,11 @@ import {
 } from './lib/data'
 import { decryptDataset, fetchEncrypted, type EncBlob } from './lib/crypto'
 import { normalize } from './lib/adapt'
+import { TAB_LEDE } from './config'
 import Gate from './Gate'
-import {
-  Banners,
-  BottomBar,
-  FilterRow,
-  Footer,
-  MobileHeader,
-  TopBand,
-  Vitals,
-  useCompact,
-  type Tab,
-  type TabId,
-} from './Shell'
+import { Banners, Footer, PageHead, Sidebar, TopBar, Vitals, type Tab, type TabId } from './Shell'
+import { int, money, moneySmart, plural } from './lib/format'
+import type { Metrics } from './types'
 import Overview from './Overview'
 import Deals from './Deals'
 import Geo from './Geo'
@@ -55,14 +48,72 @@ function write(store: Storage, key: string, v: string | null) {
 }
 
 const ALL_TABS: Tab[] = [
-  { id: 'overview', label: 'Обзор', title: 'Обзор', icon: 'overview' },
-  { id: 'compare', label: 'Срез', title: 'Срез', icon: 'compare' },
-  { id: 'deals', label: 'Сделки', title: 'Воронка продаж', icon: 'deals' },
-  { id: 'geo', label: 'География', title: 'География', icon: 'geo' },
-  { id: 'campaigns', label: 'Кампании', title: 'Кампании', icon: 'campaigns' },
-  { id: 'placements', label: 'Плейсменты', title: 'Плейсменты', icon: 'placements' },
-  { id: 'creatives', label: 'Креативы', title: 'Креативы', icon: 'creatives' },
+  { id: 'overview', label: 'Обзор', title: 'Обзор рекламы', icon: 'home' },
+  {
+    id: 'compare',
+    label: 'Срез',
+    title: 'Срез по периодам',
+    icon: 'compare',
+    lede: 'Те же цифры, что на остальных экранах, только по периодам: колонки — месяцы или окна по 7 и 14 дней, от свежего к старому.',
+  },
+  {
+    id: 'deals',
+    label: 'Сделки',
+    title: 'Воронка продаж',
+    icon: 'deals',
+    section: 'Продажи',
+    lede: 'Сколько квал-лидов дошло до каждого этапа сделки и во что обошёлся каждый этап.',
+  },
+  {
+    id: 'geo',
+    label: 'География',
+    title: 'География',
+    icon: 'geo',
+    section: 'Продажи',
+    lede: 'Расход из Meta по стране показа, квал-лиды из CRM по стране в карточке клиента.',
+  },
+  {
+    id: 'campaigns',
+    label: 'Кампании',
+    title: 'Кампании',
+    icon: 'campaigns',
+    section: 'Реклама',
+    lede: 'Кампания → адсет → объявление. Строка объявления открывает карточку креатива.',
+  },
+  {
+    id: 'placements',
+    label: 'Плейсменты',
+    title: 'Плейсменты',
+    icon: 'placements',
+    section: 'Реклама',
+    lede: 'Где показывалась реклама: площадки и места размещения, расход и лиды каждого.',
+  },
+  {
+    id: 'creatives',
+    label: 'Креативы',
+    title: 'Креативы',
+    icon: 'creatives',
+    section: 'Реклама',
+    lede: 'Креативы с показами за период. Нажмите на карточку, чтобы открыть превью и все метрики.',
+  },
 ]
+
+const MON_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
+const dayGen = (iso: string) => `${Number(iso.slice(8, 10))} ${MON_GEN[Number(iso.slice(5, 7)) - 1]}`
+
+/** One sentence for the overview, the way the finance page sums up its period. */
+function overviewLede(m: Metrics, from: string, to: string) {
+  const span = from === to ? `${dayGen(from)}` : `С ${dayGen(from)} по ${dayGen(to)}`
+  if (!m.spend && !m.leads) return `${span} реклама не откручивалась.`
+  let s = `${span} потрачено ${money(m.spend)}, пришло ${int(m.leads)} ${plural(m.leads, 'лид', 'лида', 'лидов')}`
+  if (m.leads) s += ` по ${moneySmart(m.cpl)}`
+  if (m.qual_leads !== null) {
+    s += m.qual_leads
+      ? `, из них ${int(m.qual_leads)} ${plural(m.qual_leads, 'квал-лид', 'квал-лида', 'квал-лидов')} по ${moneySmart(m.cpql!)}.`
+      : ', квал-лидов за период пока нет.'
+  } else s += '.'
+  return s
+}
 
 const tabFromHash = (): TabId | null => {
   const h = location.hash.replace(/^#\/?/, '')
@@ -80,7 +131,6 @@ export default function App() {
   const [tab, setTabState] = useState<TabId>(() => tabFromHash() || 'overview')
   const [dir, setDir] = useState<'right' | 'left'>('right')
   const screenTop = useRef<HTMLDivElement>(null)
-  const compact = useCompact()
 
   const local = import.meta.env.DEV && new URLSearchParams(location.search).has('local')
 
@@ -178,8 +228,8 @@ export default function App() {
       if (location.hash !== '#' + next) history.replaceState(null, '', '#' + next)
       // a new screen starts at its top, not wherever the previous one was scrolled to
       const top = screenTop.current?.getBoundingClientRect().top ?? 0
-      // the top band is sticky from md up; on phones the title bar scrolls away
-      if (top < 0) window.scrollBy({ top: top - (window.innerWidth >= 768 ? 96 : 16) })
+      // the top bar is sticky from 900px up; on phones the nav strip is
+      if (top < 0) window.scrollBy({ top: top - (window.innerWidth >= 900 ? 80 : 64) })
     },
     [],
   )
@@ -234,48 +284,80 @@ export default function App() {
   const current = tabs.find((t) => t.id === tab) || tabs[0]
   const shared = { ds, idx, filters, rows, crmRows, metrics, basis, setBasis }
 
+  const logout = local
+    ? undefined
+    : () => {
+        write(sessionStorage, PW_KEY, null)
+        write(localStorage, PW_KEY, null)
+        location.reload()
+      }
+
   return (
-    <div className="min-h-screen p-0 sm:p-3 lg:p-4">
-      <div className="mx-auto max-w-[1600px] overflow-clip bg-fog shadow-[0_30px_80px_-40px_rgba(18,18,17,.5)] sm:rounded-[34px]">
-        <TopBand ds={ds} tabs={tabs} tab={tab} current={current} setTab={setTab} counts={counts} compact={compact} />
-        <MobileHeader ds={ds} current={current} />
+    <div className="min-h-screen xl:py-3.5">
+      <div
+        className="mx-auto min-h-screen bg-white nav:grid nav:grid-cols-[244px_minmax(0,1fr)]
+                   xl:min-h-[calc(100vh-28px)] xl:max-w-[1520px] xl:overflow-clip xl:rounded-[18px] xl:border xl:border-hair2 xl:shadow-[0_1px_3px_rgba(0,0,0,.04)]"
+      >
+        <Sidebar
+          ds={ds}
+          idx={idx}
+          filters={filters}
+          setFilters={setFilters}
+          tabs={tabs}
+          tab={tab}
+          setTab={setTab}
+          counts={counts}
+          onLogout={logout}
+        />
 
-        {/* pb-28 on phones: room under the floating bottom bar */}
-        <div className="px-4 pb-28 sm:px-6 md:pb-6 xl:px-8">
-          <FilterRow ds={ds} filters={filters} setFilters={setFilters} presets={presets} dates={tab !== 'compare'} />
-          {/* the tiles sum up the chosen dates; «Срез» has its own periods and would contradict them */}
-          {tab !== 'compare' && <Vitals ds={ds} metrics={metrics} />}
+        <div className="flex min-w-0 flex-col">
+          <TopBar ds={ds} current={current} filters={filters} setFilters={setFilters} />
 
-          <div ref={screenTop} />
-          <Banners ds={ds} />
+          <div className="grid min-w-0 gap-[18px] px-3.5 pb-14 pt-3.5 nav:px-6 nav:pt-[22px]">
+            <PageHead
+              ds={ds}
+              title={current.title}
+              lede={current.id === 'overview' ? overviewLede(metrics, filters.from, filters.to) : TAB_LEDE[current.id] ?? current.lede}
+              filters={filters}
+              setFilters={setFilters}
+              presets={presets}
+              dates={tab !== 'compare'}
+            />
+            {/* the tiles sum up the chosen dates; «Срез» has its own periods and would contradict them */}
+            {tab !== 'compare' && (
+              <Vitals ds={ds} metrics={metrics} rows={rows} crmRows={crmRows} days={daysBetween(filters.from, filters.to)} />
+            )}
 
-          <main key={tab} className={`mt-6 ${dir === 'right' ? 'screen-right' : 'screen-left'}`}>
-            {tab === 'overview' && <Overview {...shared} goTo={setTab} />}
-            {tab === 'compare' && <Compare {...shared} />}
-            {tab === 'deals' && <Deals {...shared} />}
-            {tab === 'geo' && <Geo {...shared} />}
-            {tab === 'campaigns' && <Campaigns {...shared} />}
-            {tab === 'placements' && <Placements {...shared} />}
-            {tab === 'creatives' && <Creatives {...shared} />}
-          </main>
+            <div ref={screenTop} className="-mt-[18px]" />
+            <Banners ds={ds} />
 
-          <Footer ds={ds} />
+            <main key={tab} className={`min-w-0 ${dir === 'right' ? 'screen-right' : 'screen-left'}`}>
+              {tab === 'overview' && <Overview {...shared} goTo={setTab} />}
+              {tab === 'compare' && <Compare {...shared} />}
+              {tab === 'deals' && <Deals {...shared} />}
+              {tab === 'geo' && <Geo {...shared} />}
+              {tab === 'campaigns' && <Campaigns {...shared} />}
+              {tab === 'placements' && <Placements {...shared} />}
+              {tab === 'creatives' && <Creatives {...shared} />}
+            </main>
+
+            <Footer ds={ds} />
+          </div>
         </div>
       </div>
-      <BottomBar tabs={tabs} tab={tab} setTab={setTab} counts={counts} />
     </div>
   )
 }
 
 function CenterMsg({ title, body, spinner = false }: { title: string; body: string; spinner?: boolean }) {
   return (
-    <div className="min-h-screen grid place-items-center px-6 bg-fog">
+    <div className="grid min-h-screen place-items-center bg-desk px-6">
       <div className="text-center">
         {spinner && (
-          <div className="mx-auto mb-5 h-9 w-9 rounded-full border-2 border-hair border-t-graphite animate-spin" />
+          <div className="mx-auto mb-5 h-8 w-8 animate-spin rounded-full border-2 border-hair2 border-t-coal" />
         )}
-        <div className="font-display text-2xl font-medium text-coal">{title}</div>
-        {body && <div className="text-sm text-stone mt-2 max-w-md">{body}</div>}
+        <div className="text-[18px] font-[640] text-coal">{title}</div>
+        {body && <div className="mt-2 max-w-md text-[13.5px] text-stone">{body}</div>}
       </div>
     </div>
   )

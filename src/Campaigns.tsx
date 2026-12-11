@@ -73,10 +73,10 @@ function Cells({
   return (
     <div className="flex shrink-0 items-center gap-2 text-[13.5px] tabular">
       <span className="w-20 text-right font-semibold text-coal sm:w-24">{noSpend ? dash : money(m.spend)}</span>
-      <span className="w-[52px] text-right font-semibold text-coal">{noSpend ? dash : int(m.leads)}</span>
-      <span className="w-[68px] text-right font-medium text-coal">{noSpend ? dash : moneySmart(m.cpl)}</span>
+      <span className="w-[52px] text-right text-coal">{noSpend ? dash : int(m.leads)}</span>
+      <span className="w-[68px] text-right text-coal">{noSpend ? dash : moneySmart(m.cpl)}</span>
       {hasCrm && (
-        <span className="w-[52px] text-right font-bold" style={{ color: crm?.qual ? M.qual.ink : C.pebble }}>
+        <span className="w-[52px] text-right font-semibold" style={{ color: crm?.qual ? M.qual.ink : C.pebble }}>
           {crm ? int(crm.qual) : '—'}
         </span>
       )}
@@ -92,7 +92,7 @@ function Cells({
           <span key={d.key} className="hidden w-[90px] items-baseline justify-end gap-1.5 lg:flex">
             {stageBucket && n ? (
               <span
-                className="inline-grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11.5px] font-semibold"
+                className="inline-grid h-5 min-w-5 place-items-center rounded-[5px] px-1.5 text-[11.5px] font-semibold"
                 style={{ background: tone, color: inkOn(tone) }}
               >
                 {int(n)}
@@ -100,7 +100,7 @@ function Cells({
             ) : (
               <span className="text-pebble">{stageBucket ? '0' : '—'}</span>
             )}
-            <span className="text-[11px] font-semibold text-stone">{n && !noSpend ? moneySmart(m.spend / n) : ''}</span>
+            <span className="text-[11px] text-stone">{n && !noSpend ? moneySmart(m.spend / n) : ''}</span>
           </span>
         )
       })}
@@ -111,8 +111,8 @@ function Cells({
 
 function HeadRow({ hasCrm, stages }: { hasCrm: boolean; stages: CrmStageDef[] }) {
   return (
-    <div className="hidden items-center rounded-2xl bg-soft text-[11.5px] font-bold text-stone sm:flex">
-      <div className={`${STICKY} py-2.5 pl-3 pr-3`}>
+    <div className="hidden items-center border-b border-hair bg-card text-[12px] font-[560] text-stone sm:flex">
+      <div className={`${STICKY} py-[9px] pl-3 pr-3`}>
         <span className="w-[14px]" />
         <span>Кампания</span>
       </div>
@@ -136,8 +136,8 @@ function HeadRow({ hasCrm, stages }: { hasCrm: boolean; stages: CrmStageDef[] })
 function Chevron({ open }: { open: boolean }) {
   return (
     <span
-      className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full transition-all duration-200 ${
-        open ? 'rotate-90 bg-graphite text-white' : 'bg-soft text-coal'
+      className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[6px] border transition-all duration-200 ${
+        open ? 'rotate-90 border-hair2 bg-white text-coal' : 'border-hair bg-soft text-stone'
       }`}
     >
       <Icon name="chevron" size={12} stroke={2.2} />
@@ -240,9 +240,10 @@ export default function Campaigns({ ds, idx, rows, crmRows, filters, basis }: Sc
   const adsetBucket = (id: string) => (perAdset ? byAdset.get(id) || zero : undefined)
 
   return (
-    <Panel className="p-3 sm:p-4">
+    <Panel className="px-2.5 py-3 sm:px-3.5 sm:py-3.5">
       <PanelHead
-        className="px-2 pb-3 pt-2 sm:px-3"
+        icon="campaigns"
+        className="px-2 pb-3 pt-1"
         title="Кампании → адсеты → объявления"
         sub={
           'Нажмите на кампанию, чтобы раскрыть её. Сортировка по расходу.' +
@@ -268,16 +269,16 @@ export default function Campaigns({ ds, idx, rows, crmRows, filters, basis }: Sc
                     setOpenAdset(null)
                   }}
                   aria-expanded={open}
-                  className={`flex w-full items-center text-left transition-colors ${open ? 'bg-[#f5f4f0]' : 'bg-card hover:bg-[#f5f4f0]'}`}
+                  className={`flex w-full items-center text-left transition-colors ${open ? 'bg-soft' : 'bg-card hover:bg-soft'}`}
                 >
                   <div className={`${STICKY} py-3 pl-3 pr-3`}>
                     <div
-                      className="absolute inset-y-2 left-1 rounded-full"
-                      style={{ width: `${w}%`, background: tint(camp ? langColor(camp.lang) : C.stone, 0.12) }}
+                      className="absolute bottom-1 left-[46px] h-[3px] rounded-[2px]"
+                      style={{ width: `calc(${w}% - 52px)`, background: tint(camp ? langColor(camp.lang) : C.stone, 0.7) }}
                     />
                     <Chevron open={open} />
                     <div className="relative flex min-w-0 flex-1 items-center gap-2">
-                      <span className="truncate text-[14px] font-bold text-coal" title={camp?.name}>
+                      <span className="truncate text-[13.5px] font-[600] text-coal" title={camp?.name}>
                         {camp?.name || c.id}
                       </span>
                       {camp && <LangTag lang={camp.lang} />}
@@ -346,8 +347,8 @@ export default function Campaigns({ ds, idx, rows, crmRows, filters, basis }: Sc
               <div className={`${STICKY} py-3 pl-3 pr-3`}>
                 <span className="w-[22px]" />
                 <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: WA_COLOR }} />
-                  <span className="truncate text-[14px] font-semibold text-coal">{WHATSAPP_LABEL}</span>
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: WA_COLOR }} />
+                  <span className="truncate text-[13.5px] font-[600] text-coal">{WHATSAPP_LABEL}</span>
                   <InfoDot text={WHATSAPP_HINT} />
                 </div>
               </div>
@@ -403,7 +404,7 @@ function AdsetList({
 }) {
   const adsets = rankGroups(rows, (r) => idx.adById.get(r.ad_id)?.adset_id)
   return (
-    <div className="ml-[22px] space-y-0.5 border-l-[1.5px] border-graphite/20 bg-card pl-3">
+    <div className="ml-[22px] space-y-0.5 border-l-[1.5px] border-hair2 bg-card pl-3">
       {adsets.map((s) => {
         const adset = idx.adsetById.get(s.id)
         const open = openAdset === s.id
@@ -412,11 +413,11 @@ function AdsetList({
             <button
               onClick={() => setOpenAdset(open ? null : s.id)}
               aria-expanded={open}
-              className="flex w-full items-center gap-3 rounded-xl bg-card pr-3 text-left transition-colors hover:bg-[#f5f4f0]"
+              className="flex w-full items-center gap-3 rounded-[9px] bg-card pr-3 text-left transition-colors hover:bg-soft"
             >
-              <div className={`${STICKY} rounded-l-xl py-2 pl-2`}>
+              <div className={`${STICKY} rounded-l-[9px] py-2 pl-2`}>
                 <Chevron open={open} />
-                <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-coal/80" title={adset?.name}>
+                <span className="min-w-0 flex-1 truncate text-[13.5px] font-[520] text-ink2" title={adset?.name}>
                   {adset?.name || s.id}
                 </span>
               </div>
@@ -469,7 +470,7 @@ function AdList({
 }) {
   const ads = rankGroups(rows, (r) => r.ad_id)
   return (
-    <div className="ml-[22px] space-y-0.5 border-l-[1.5px] border-graphite/20 bg-card py-1 pl-3">
+    <div className="ml-[22px] space-y-0.5 border-l-[1.5px] border-hair2 bg-card py-1 pl-3">
       {ads.map((a) => {
         const ad = idx.adById.get(a.id)
         const crm = ad ? adBucket(ad) : undefined
@@ -480,9 +481,9 @@ function AdList({
             disabled={!ad}
             onClick={() => ad && onOpen(ad)}
             title={ad ? `Открыть креатив ${ad.name}` : undefined}
-            className="group/ad flex w-full items-center gap-3 rounded-xl bg-card pr-3 text-left transition-colors hover:bg-[#f5f4f0]"
+            className="group/ad flex w-full items-center gap-3 rounded-[9px] bg-card pr-3 text-left transition-colors hover:bg-soft"
           >
-            <div className={`${STICKY} rounded-l-xl py-1.5 pl-2`}>
+            <div className={`${STICKY} rounded-l-[9px] py-1.5 pl-2`}>
               <span className="w-[22px]" />
               <span className="relative shrink-0">
                 {ad?.creative.poster ? (
@@ -493,13 +494,13 @@ function AdList({
                     loading="lazy"
                   />
                 ) : (
-                  <span className="block h-9 w-[20px] rounded-md bg-hair" />
+                  <span className="block h-9 w-[20px] rounded-md bg-soft2" />
                 )}
               </span>
-              <span className="min-w-0 truncate text-[13px] font-medium text-stone transition-colors group-hover/ad:text-coal">
+              <span className="min-w-0 truncate text-[13px] text-stone transition-colors group-hover/ad:text-coal">
                 {ad?.name || a.id}
               </span>
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-graphite text-white opacity-0 transition-opacity group-hover/ad:opacity-100 group-focus-visible/ad:opacity-100">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-[7px] border border-hair2 bg-white text-coal opacity-0 transition-opacity group-hover/ad:opacity-100 group-focus-visible/ad:opacity-100">
                 <Icon name="arrow" size={11} stroke={2.2} />
               </span>
             </div>

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { CreativeGroup, CrmDaily, Metrics } from './types'
 import { aggregate, crmByAd, groupBy, hasStageHistory, stageRowsFor, stagesByAd, type Index, type StageRow } from './lib/data'
 import { int, money, moneySmart, pct } from './lib/format'
 import { assetUrl, BASIS_LABEL, QUAL_HINT, STAGE_HINT, stageLabel } from './config'
 import { C, M, inkOn, stageTone } from './theme'
-import { Chips, Empty, Icon, InfoDot, LangTag, Panel, PanelHead } from './ui'
+import { Btn, Chips, Empty, Icon, InfoDot, Kv, LangTag, Panel, PanelHead, Pill } from './ui'
 import type { ScreenProps } from './Shell'
 
 type SortKey = 'qual' | 'cpql' | 'leads' | 'cpl' | 'spend' | 'ctr'
@@ -57,9 +57,10 @@ export default function Creatives({ ds, idx, rows, crmRows, filters, basis }: Sc
     (sort === 'qual' && (items[0]?.m.qual_leads || 0) > 0) || (sort === 'leads' && (items[0]?.m.leads || 0) > 0)
 
   return (
-    <div>
-      <Panel className="mb-4 p-5 sm:p-6">
+    <div className="@container grid gap-[18px]">
+      <Panel className="px-5 py-[18px]">
         <PanelHead
+          icon="creatives"
           title="Работающие креативы"
           sub={
             `${items.length} креативов с показами за период · нажмите на постер, чтобы открыть превью и метрики` +
@@ -93,7 +94,7 @@ export default function Creatives({ ds, idx, rows, crmRows, filters, basis }: Sc
           <Empty>За период нет креативов с показами. Расширьте период или выберите другой поток.</Empty>
         </Panel>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 @[600px]:grid-cols-3 @[600px]:gap-3.5 @[860px]:grid-cols-4 @[1060px]:grid-cols-5 @[1400px]:grid-cols-6">
           {items.map((it, i) => (
             <Card key={it.group.key} it={it} rank={i + 1} top={i === 0 && topIsMeaningful} onClick={() => setOpen(it)} />
           ))}
@@ -109,86 +110,83 @@ function Card({ it, rank, top, onClick }: { it: Item; rank: number; top: boolean
   const { group, m, stages } = it
   const [broken, setBroken] = useState(false)
   const deepest = [...stages].reverse().find((s) => s.depth > 0 && s.n > 0)
+  const hasCrm = m.qual_leads !== null
 
+  // the finance board card: a white sheet with its tag line, the figure, a footer
   return (
     <button
+      type="button"
       onClick={onClick}
-      className="group relative aspect-[9/16] w-full overflow-hidden rounded-[26px] bg-graphite text-left
-                 shadow-[0_18px_40px_-24px_rgba(31,31,29,.7)] transition-transform duration-300 hover:-translate-y-1"
+      className="group grid overflow-hidden rounded-[14px] border border-hair bg-white text-left shadow-[0_1px_2px_rgba(24,24,27,.04)]
+                 transition-[border-color,box-shadow] hover:border-hair2 hover:shadow-[0_4px_14px_rgba(0,0,0,.07)]"
     >
-      {group.poster && !broken ? (
-        <img
-          src={assetUrl(group.poster)}
-          alt={group.key}
-          loading="lazy"
-          onError={() => setBroken(true)}
-          className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
-        />
-      ) : (
-        <div className="absolute inset-0 grid place-items-center text-xs text-white/50">нет постера</div>
-      )}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-black/35" />
-
-      <div className="absolute inset-x-0 top-0 flex items-center justify-between p-2.5">
-        <span className="flex items-center gap-1.5">
-          <span className="grid h-6 min-w-6 place-items-center rounded-full bg-white/90 px-1.5 text-[11px] font-bold tabular text-coal">
-            {rank}
-          </span>
-          <LangTag lang={group.lang} />
-        </span>
-        {top ? (
-          <span className="rounded-full bg-signal px-2 py-0.5 text-[10.5px] font-bold text-coal">лучший</span>
+      <div className="relative m-1.5 mb-0 aspect-[4/5] overflow-hidden rounded-[10px] bg-soft2">
+        {group.poster && !broken ? (
+          <img
+            src={assetUrl(group.poster)}
+            alt={group.key}
+            loading="lazy"
+            onError={() => setBroken(true)}
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+          />
         ) : (
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-white/85 text-coal opacity-0 transition-opacity group-hover:opacity-100">
-            <Icon name="arrow" size={14} stroke={2} />
-          </span>
+          <div className="absolute inset-0 grid place-items-center text-[12px] text-stone">нет постера</div>
         )}
-      </div>
-
-      <div className="absolute inset-x-0 bottom-0 p-3">
-        <div className="truncate text-[12.5px] font-semibold text-white/95" title={group.key}>
-          {group.key}
-        </div>
-        {/* the metric pill — the dark "Aspirin ×2" capsule from the reference */}
-        <div className="mt-2 flex items-center gap-2 rounded-full bg-black/45 p-1 pr-3 backdrop-blur-md">
-          {m.qual_leads !== null ? (
-            <>
-              <span className="grid h-8 min-w-8 place-items-center rounded-full px-1.5 font-display text-[16px] font-medium tabular" style={{ background: M.qual.c, color: inkOn(M.qual.c) }}>
-                {int(m.qual_leads)}
-              </span>
-              <span className="min-w-0 leading-tight">
-                <span className="block text-[10px] font-medium text-white/75">квалов · CPQL</span>
-                <span className="block truncate text-[12.5px] font-semibold tabular text-white">
-                  {m.qual_leads ? moneySmart(m.cpql!) : '—'}
-                </span>
-              </span>
-            </>
+        <div className="absolute inset-x-0 top-0 flex items-center justify-between p-2">
+          <span className="flex items-center gap-1">
+            <span className="tabular grid h-[19px] min-w-[19px] place-items-center rounded-[6px] bg-white px-1 text-[11px] font-semibold text-coal shadow-sm">
+              {rank}
+            </span>
+            <LangTag lang={group.lang} />
+          </span>
+          {top ? (
+            <Pill tone="good" className="shadow-sm">
+              лучший
+            </Pill>
           ) : (
-            <>
-              <span className="grid h-8 min-w-8 place-items-center rounded-full bg-white px-1.5 font-display text-[16px] tabular text-coal">
-                {int(m.leads)}
-              </span>
-              <span className="min-w-0 leading-tight">
-                <span className="block text-[10px] font-medium text-white/75">лидов · CPL</span>
-                <span className="block truncate text-[12.5px] font-semibold tabular text-white">{moneySmart(m.cpl)}</span>
-              </span>
-            </>
+            <span className="grid h-7 w-7 place-items-center rounded-[8px] bg-white/90 text-coal opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
+              <Icon name="arrow" size={13} />
+            </span>
           )}
         </div>
-        <div className="mt-1.5 px-1 text-[11px] font-medium tabular text-white/85">
-          {money(m.spend)} · {int(m.leads)} лидов · CPL {moneySmart(m.cpl)}
+      </div>
+
+      <div className="grid gap-1.5 px-3 pb-2.5 pt-2.5">
+        <div className="truncate text-[13px] font-[500] text-ink2" title={group.key}>
+          {group.key}
         </div>
-        {deepest && (
-          <div className="mt-1 px-1">
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-              style={{ background: stageTone(deepest.depth, stages.length), color: inkOn(stageTone(deepest.depth, stages.length)) }}
-              title={`${deepest.label} · ${deepest.stage}`}
-            >
-              {deepest.label} · {int(deepest.n)}
+        {hasCrm ? (
+          <div className="flex items-baseline gap-1.5">
+            <span className="fig text-[20px] leading-tight" style={{ color: m.qual_leads ? C.coal : C.pebble }}>
+              {int(m.qual_leads!)}
+            </span>
+            <span className="text-[12.5px] text-stone">
+              {m.qual_leads ? `квал. · ${moneySmart(m.cpql!)}` : 'квалов'}
             </span>
           </div>
+        ) : (
+          <div className="flex items-baseline gap-1.5">
+            <span className="fig text-[20px] leading-tight text-coal">{int(m.leads)}</span>
+            <span className="text-[12.5px] text-stone">лидов · {moneySmart(m.cpl)}</span>
+          </div>
         )}
+        {deepest ? (
+          <span
+            className="inline-flex max-w-full items-center gap-1 justify-self-start truncate rounded-[6px] px-1.5 py-px text-[11px] font-[560]"
+            style={{ background: stageTone(deepest.depth, stages.length), color: inkOn(stageTone(deepest.depth, stages.length)) }}
+            title={`${deepest.label} · ${deepest.stage}`}
+          >
+            {deepest.label} · {int(deepest.n)}
+          </span>
+        ) : (
+          <span className="h-[18px]" />
+        )}
+        <div className="tabular mt-0.5 flex justify-between gap-2 border-t border-hair pt-[7px] text-[11.5px] text-stone">
+          <span>{money(m.spend)}</span>
+          <span>
+            {int(m.leads)} лид. · {moneySmart(m.cpl)}
+          </span>
+        </div>
       </div>
     </button>
   )
@@ -231,7 +229,7 @@ export function CreativeModal({
   return createPortal(
     <div
       data-modal
-      className="fixed inset-0 z-50 grid place-items-center bg-[#1f1f1d]/55 p-3 backdrop-blur-sm sm:p-6"
+      className="fixed inset-0 z-50 grid place-items-center bg-[rgba(12,12,16,.42)] p-3 backdrop-blur-[2px] sm:p-6"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -240,48 +238,47 @@ export function CreativeModal({
       {/* The rounded shell clips, the inner layer scrolls with its bar hidden: a
           scrollbar on the shell itself sat outside the rounded corner as a stray strip. */}
       <div
-        className="rise w-full max-w-4xl overflow-hidden rounded-[32px] bg-fog shadow-[0_40px_90px_-30px_rgba(0,0,0,.6)]"
+        className="rise w-full max-w-[980px] overflow-hidden rounded-[18px] border border-hair bg-white shadow-[0_12px_32px_rgba(24,24,27,.14),0_2px_6px_rgba(24,24,27,.06)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="no-scrollbar flex max-h-[94vh] flex-col overflow-y-auto overscroll-contain sm:flex-row">
-          <div className="shrink-0 p-3 sm:w-[320px]">
-            <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[24px] bg-graphite">
+          <div className="shrink-0 p-3 sm:w-[384px]">
+            <div
+              className={`relative w-full overflow-hidden rounded-[12px] bg-soft2 ${
+                showPreview && group.preview_url ? 'aspect-[320/622]' : 'aspect-[9/16]'
+              }`}
+            >
               {group.poster && (
                 <img src={assetUrl(group.poster)} alt="" className="absolute inset-0 h-full w-full object-cover" />
               )}
               {showPreview && group.preview_url && (
-                <iframe
-                  title={group.key}
-                  src={group.preview_url}
-                  className="absolute inset-0 h-full w-full border-0"
-                  scrolling="no"
-                  onError={() => setShowPreview(false)}
-                />
+                <MetaPreview title={group.key} src={group.preview_url} onError={() => setShowPreview(false)} />
               )}
             </div>
           </div>
 
-          <div className="min-w-0 flex-1 p-5 sm:pl-3 sm:pt-6">
+          <div className="grid min-w-0 flex-1 content-start gap-4 p-5 sm:pl-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h3 className="truncate font-display text-[26px] font-normal text-coal">{group.key}</h3>
+                  <h3 className="truncate text-[18px] font-[640] text-coal">{group.key}</h3>
                   <LangTag lang={group.lang} />
                 </div>
-                <p className="mt-0.5 text-[12.5px] font-medium text-stone">
+                <p className="mt-0.5 text-[12.5px] text-stone">
                   {context || `${group.ad_ids.length} объявл. · ${campaigns.length} камп.`}
                 </p>
               </div>
               <button
+                type="button"
                 onClick={onClose}
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-graphite text-white transition-colors hover:bg-graphite2"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] border border-hair bg-soft text-stone transition-colors hover:text-coal"
                 aria-label="Закрыть"
               >
-                <Icon name="close" size={16} stroke={2} />
+                <Icon name="close" size={15} />
               </button>
             </div>
 
-            <div className="mt-5 grid grid-cols-3 gap-x-4 gap-y-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               <Stat label="Расход" value={money(m.spend)} />
               <Stat label="Лиды" value={int(m.leads)} />
               <Stat label="CPL" value={moneySmart(m.cpl)} />
@@ -303,34 +300,34 @@ export function CreativeModal({
               )}
             </div>
             {m.qual_leads !== null && (
-              <p className="mt-3 flex items-center gap-1.5 text-[12px] text-stone">
+              <p className="-mt-1.5 flex items-center gap-1.5 text-[12px] text-stone">
                 Лидов в CRM за период: {int(m.crm_leads || 0)} (в Meta {int(m.leads)})
                 <InfoDot text={QUAL_HINT} />
               </p>
             )}
 
             {stages.length > 0 && (
-              <Panel className="mt-5 p-4">
-                <div className="mb-3 flex items-center gap-1.5 text-[13px] font-semibold text-coal">
+              <Panel className="px-4 py-3.5">
+                <div className="mb-2.5 flex items-center gap-1.5 text-[13.5px] font-[620] text-coal">
                   {context ? 'Воронка в этой кампании' : 'Воронка этого креатива'}
                   <InfoDot text={STAGE_HINT} />
                 </div>
                 {reached.length === 0 ? (
                   <p className="text-[12.5px] text-stone">Квалов от этого креатива за период ещё нет.</p>
                 ) : (
-                  <div className="space-y-1.5">
+                  <div className="grid gap-1.5">
                     {stages.map((s) => {
                       const tone = stageTone(s.depth, stages.length)
                       const empty = s.n === 0
                       return (
                         <div key={s.stage} className={`flex items-center gap-3 ${empty ? 'opacity-40' : ''}`}>
                           <span
-                            className="grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-[11.5px] font-semibold tabular"
+                            className="grid h-6 min-w-7 place-items-center rounded-[6px] px-1.5 text-[11.5px] font-semibold tabular"
                             style={{ background: empty ? C.hair : tone, color: empty ? C.coal : inkOn(tone) }}
                           >
                             {int(s.n)}
                           </span>
-                          <span className="flex-1 truncate text-[12.5px] font-semibold text-coal" title={s.stage}>
+                          <span className="flex-1 truncate text-[13px] font-[500] text-coal" title={s.stage}>
                             {s.label}
                           </span>
                           <span className="text-[12.5px] font-semibold tabular text-coal">
@@ -345,28 +342,23 @@ export function CreativeModal({
             )}
 
             {!context && campaigns.length > 0 && (
-              <div className="mt-5">
-                <div className="mb-2 text-[12px] font-medium text-stone">Кампании</div>
+              <div>
+                <div className="mb-2 text-[12.5px] text-stone">Кампании</div>
                 <div className="flex flex-wrap gap-1.5">
                   {campaigns.map((c) => (
-                    <span key={c} className="rounded-full bg-white px-2.5 py-1 text-[11.5px] font-medium text-stone ring-1 ring-black/5" title={c}>
+                    <Pill key={c} tone="out" title={c}>
                       {c.length > 36 ? c.slice(0, 36) + '…' : c}
-                    </span>
+                    </Pill>
                   ))}
                 </div>
               </div>
             )}
 
-            <div className="mt-5 flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               {group.permalink && (
-                <a
-                  href={group.permalink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex h-10 items-center gap-2 rounded-full bg-graphite px-4 text-[13px] font-semibold text-white transition-colors hover:bg-graphite2"
-                >
+                <Btn primary href={group.permalink}>
                   Открыть в Instagram <Icon name="arrow" size={14} />
-                </a>
+                </Btn>
               )}
               {!group.preview_url && (
                 <span className="text-[12px] text-stone">Живое превью недоступно, показан постер</span>
@@ -380,15 +372,54 @@ export function CreativeModal({
   )
 }
 
-function Stat({ label, value, signal = false }: { label: string; value: string; signal?: boolean }) {
+/**
+ * Meta's story preview is a fixed 320×622 page: the 9:16 story plus the «Реклама ♡»
+ * bar under it. Squeezed into a narrower frame it cropped its right edge and the
+ * bar; in a wider one it left white strips. The frame is rendered at that native
+ * size and scaled to the room the card has, keeping the page's own proportions.
+ */
+const PREVIEW_W = 320
+const PREVIEW_H = 622
+
+function MetaPreview({ title, src, onError }: { title: string; src: string; onError: () => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const fit = () => setScale(Math.min(el.clientWidth / PREVIEW_W, el.clientHeight / PREVIEW_H) || 1)
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   return (
-    <div className="min-w-0">
-      <div className="text-[12px] font-bold text-stone">{label}</div>
-      <div className="mt-0.5 flex items-center gap-1.5">
-        {signal && <span className="h-2.5 w-2.5 rounded-full" style={{ background: M.qual.c, boxShadow: `inset 0 0 0 1px ${C.signalDeep}` }} />}
-        <span className="truncate font-display text-[24px] font-medium tabular leading-tight text-coal">{value}</span>
-      </div>
+    <div ref={box} className="absolute inset-0 overflow-hidden">
+      <iframe
+        title={title}
+        src={src}
+        width={PREVIEW_W}
+        height={PREVIEW_H}
+        scrolling="no"
+        onError={onError}
+        className="absolute left-0 top-0 max-w-none border-0"
+        style={{ width: PREVIEW_W, height: PREVIEW_H, transform: `scale(${scale})`, transformOrigin: '0 0' }}
+      />
     </div>
   )
 }
 
+function Stat({ label, value, signal = false }: { label: string; value: string; signal?: boolean }) {
+  return (
+    <Kv
+      label={
+        <span className="flex items-center gap-1.5">
+          {signal && <span className="h-2 w-2 rounded-full" style={{ background: M.qual.c }} />}
+          {label}
+        </span>
+      }
+      value={value}
+      style={signal ? { background: M.qual.soft, borderColor: 'transparent' } : undefined}
+    />
+  )
+}

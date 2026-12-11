@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react'
 import { placementTable, type PlacementAgg } from './lib/data'
 import { int, money, moneySmart, num1, pct } from './lib/format'
 import { PLATFORM_LABEL, POSITION_LABEL, QUAL_EST_HINT } from './config'
-import { C, PLATFORM_COLOR, inkOn, tint } from './theme'
-import { Chips, Dash, Empty, InfoDot, Panel, PanelHead } from './ui'
+import { C, PLATFORM_COLOR, tint } from './theme'
+import { Chips, Dash, Empty, HexBlock, InfoDot, Kv, Panel, PanelHead, Sq } from './ui'
 import type { ScreenProps } from './Shell'
 
 type Mode = 'position' | 'platform'
@@ -55,53 +55,54 @@ export default function Placements({ ds, idx, filters, crmRows }: ScreenProps) {
     },
     { spend: 0, leads: 0, qual: 0 },
   )
-  const th = 'px-2 py-2.5 text-right whitespace-nowrap'
-  const td = 'px-2 py-3 text-right tabular'
+  const th = 'px-2 py-[9px] text-right whitespace-nowrap'
+  const td = 'px-2 py-2.5 text-right tabular'
 
   return (
-    <div className="space-y-4">
-      {/* where the money goes, platform by platform */}
+    <div className="grid gap-[18px]">
+      {/* where the money goes, platform by platform — the finance «Итог года» hexagon */}
       {platforms.length > 0 && (
-        <Panel className="p-5 sm:p-6">
-          <PanelHead title="Площадки" sub="Доля расхода за период" />
-          <div className="mt-5 flex h-12 w-full gap-1.5">
-            {platforms.map((p) => (
-              <div
-                key={p.key}
-                className="flex h-full min-w-[6px] items-center overflow-hidden rounded-full px-4"
-                style={{ width: `${p.spend_share}%`, background: colorOf(p.platform) }}
-                title={`${label(p.platform)} · ${money(p.spend)} · ${pct(p.spend_share, 1)}`}
-              >
-                {p.spend_share >= 9 && (
-                  <span
-                    className="truncate text-[13px] font-bold"
-                    style={{ color: inkOn(colorOf(p.platform)) }}
-                  >
-                    {label(p.platform)} · {pct(p.spend_share, 1)}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-            {platforms.map((p) => (
-              <div key={p.key} className="rounded-2xl bg-soft px-4 py-3">
-                <div className="flex items-center gap-2 text-[12.5px] font-bold text-coal">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: colorOf(p.platform) }} />
-                  {label(p.platform)}
-                </div>
-                <div className="mt-1 font-display text-[24px] font-medium tabular text-coal">{money(p.spend)}</div>
-                <div className="text-[12px] font-semibold tabular text-stone">
-                  {int(p.leads)} лидов · CPL {p.leads ? moneySmart(p.cpl) : '—'}
-                </div>
-              </div>
-            ))}
+        <Panel className="grid content-start gap-4 px-5 py-[18px]">
+          <PanelHead icon="pie" title="Площадки" sub="Весь расход периода — 100%: на какой площадке он ушёл." />
+          <div className="grid gap-[18px] @[760px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] @[760px]:items-center">
+            <HexBlock
+              parts={platforms.map((p) => ({
+                label: label(p.platform),
+                value: p.spend,
+                color: colorOf(p.platform),
+                rows: [
+                  ['Лиды', int(p.leads)],
+                  ['CPL', p.leads ? moneySmart(p.cpl) : '—'],
+                ] as [string, string][],
+              }))}
+              fmt={money}
+              big={money(totals.spend)}
+              bigSub="расход"
+              total={false}
+              aria="Расход по площадкам"
+            />
+            <div className="grid grid-cols-2 gap-2.5">
+              {platforms.map((p) => (
+                <Kv
+                  key={p.key}
+                  label={
+                    <span className="flex items-center gap-2">
+                      <Sq color={colorOf(p.platform)} />
+                      {label(p.platform)}
+                    </span>
+                  }
+                  value={money(p.spend)}
+                  sub={`${int(p.leads)} лидов · CPL ${p.leads ? moneySmart(p.cpl) : '—'}`}
+                />
+              ))}
+            </div>
           </div>
         </Panel>
       )}
 
-      <Panel className="p-5 sm:p-6">
+      <Panel className="grid content-start gap-4 px-5 py-[18px]">
         <PanelHead
+          icon="placements"
           title={mode === 'platform' ? 'По площадкам' : 'Все плейсменты'}
           sub={
             mode === 'platform'
@@ -125,11 +126,11 @@ export default function Placements({ ds, idx, filters, crmRows }: ScreenProps) {
         {rows.length === 0 ? (
           <Empty>За выбранный период нет показов. Расширьте период или выберите другой поток.</Empty>
         ) : (
-          <div className="-mx-1 mt-4 overflow-x-auto">
+          <div className="-mx-1 overflow-x-auto">
             <table className="tbl w-full min-w-[640px] text-[13.5px]">
               <thead>
                 <tr>
-                  <th className="py-2.5 pl-3 text-left">Плейсмент</th>
+                  <th className="py-[9px] pl-2 text-left">Плейсмент</th>
                   <th className={th}>Расход</th>
                   <th className={`${th} hidden md:table-cell`}>Показы</th>
                   <th className={`${th} hidden lg:table-cell`}>CTR</th>
@@ -142,7 +143,7 @@ export default function Placements({ ds, idx, filters, crmRows }: ScreenProps) {
                       </span>
                     </th>
                   )}
-                  {hasCrm && <th className={`${th} pr-3`}>CPQL, оценка</th>}
+                  {hasCrm && <th className={`${th} pr-2`}>CPQL, оценка</th>}
                 </tr>
               </thead>
               <tbody>
@@ -150,34 +151,33 @@ export default function Placements({ ds, idx, filters, crmRows }: ScreenProps) {
                   const color = colorOf(r.platform)
                   return (
                     <tr key={r.key}>
-                      <td className="relative min-w-[200px] py-3 pl-1.5">
-                        <span
-                          className="absolute inset-y-[7px] left-0 rounded-full"
-                          style={{ width: `${(r.spend / maxSpend) * 100}%`, background: tint(color, 0.13) }}
-                        />
-                        <span className="relative flex items-center gap-2.5 pl-2.5">
-                          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
-                          <span className="font-bold text-coal">
+                      <td className="min-w-[200px] py-2 pl-2">
+                        <span className="flex items-center gap-2">
+                          <Sq color={color} />
+                          <span className="font-[560] text-coal">
                             {label(r.platform)}
-                            {mode === 'position' && <span className="font-medium text-stone"> · {posLabel(r.position)}</span>}
+                            {mode === 'position' && <span className="font-normal text-stone"> · {posLabel(r.position)}</span>}
                           </span>
                         </span>
+                        <span className="ml-[18px] mt-1 block h-1 w-28 rounded-[2px] bg-soft2">
+                          <span className="block h-full rounded-[2px]" style={{ width: `${(r.spend / maxSpend) * 100}%`, background: tint(color, 0.9) }} />
+                        </span>
                       </td>
-                      <td className={`${td} whitespace-nowrap font-bold text-coal`}>
+                      <td className={`${td} whitespace-nowrap font-semibold text-coal`}>
                         {money(r.spend)}
-                        <span className="ml-1.5 text-[11.5px] font-semibold text-stone">{r.spend_share.toFixed(0)}%</span>
+                        <span className="ml-1.5 text-[11.5px] font-normal text-stone">{r.spend_share.toFixed(0)}%</span>
                       </td>
                       <td className={`${td} hidden text-stone md:table-cell`}>{int(r.impressions)}</td>
                       <td className={`${td} hidden text-stone lg:table-cell`}>{pct(r.ctr)}</td>
-                      <td className={`${td} font-semibold text-coal`}>{int(r.leads)}</td>
-                      <td className={`${td} whitespace-nowrap font-semibold text-coal`}>{r.leads ? moneySmart(r.cpl) : <Dash />}</td>
+                      <td className={`${td} text-coal`}>{int(r.leads)}</td>
+                      <td className={`${td} whitespace-nowrap text-coal`}>{r.leads ? moneySmart(r.cpl) : <Dash />}</td>
                       {hasCrm && (
-                        <td className={`${td} font-semibold italic`} style={{ color: r.qual_est ? C.coal : C.pebble }}>
+                        <td className={`${td} italic`} style={{ color: r.qual_est ? C.coal : C.pebble }}>
                           {r.qual_est ? '≈' + num1(r.qual_est) : '—'}
                         </td>
                       )}
                       {hasCrm && (
-                        <td className={`${td} whitespace-nowrap pr-3 font-semibold italic text-stone`}>
+                        <td className={`${td} whitespace-nowrap pr-2 italic text-stone`}>
                           {r.cpql_est ? '≈' + moneySmart(r.cpql_est) : '—'}
                         </td>
                       )}
@@ -187,7 +187,7 @@ export default function Placements({ ds, idx, filters, crmRows }: ScreenProps) {
               </tbody>
               <tfoot>
                 <tr>
-                  <td className="py-3 pl-3 text-coal">Итого</td>
+                  <td className="py-2.5 pl-2 text-coal">Итого</td>
                   <td className={`${td} whitespace-nowrap font-semibold text-coal`}>{money(totals.spend)}</td>
                   <td className="hidden md:table-cell" />
                   <td className="hidden lg:table-cell" />
@@ -197,7 +197,7 @@ export default function Placements({ ds, idx, filters, crmRows }: ScreenProps) {
                   </td>
                   {hasCrm && <td className={`${td} italic text-coal`}>≈{num1(totals.qual)}</td>}
                   {hasCrm && (
-                    <td className={`${td} whitespace-nowrap pr-3 italic text-coal`}>
+                    <td className={`${td} whitespace-nowrap pr-2 italic text-coal`}>
                       {totals.qual >= 0.5 ? '≈' + moneySmart(totals.spend / totals.qual) : '—'}
                     </td>
                   )}
@@ -208,7 +208,7 @@ export default function Placements({ ds, idx, filters, crmRows }: ScreenProps) {
         )}
 
         {hasCrm && (
-          <p className="mt-4 rounded-[20px] bg-soft px-4 py-3 text-[12.5px] font-medium leading-relaxed text-stone">
+          <p className="rounded-[11px] border border-hair bg-soft px-4 py-3 text-[12.5px] leading-relaxed text-stone">
             Квалы и CPQL здесь расчётные: плейсмента в CRM нет, поэтому квалы разнесены по доле лидов каждого
             объявления. Расход, показы, клики, лиды и CPL — фактические, из Meta.
             {table.qual_unattributed >= 0.5 && (

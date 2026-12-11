@@ -260,3 +260,13 @@ export const STATUS_HINT =
   'Это снимок «где заявка сейчас», а не история: таблица не хранит, когда заявка прошла каждый этап. ' +
   'Поэтому здесь нет «дошли до этапа» — отказ сегодня мог до этого пройти и звонок, и встречу. ' +
   'Цена посчитана только для броней: весь расход периода / число броней.'
+
+/**
+ * Screen ledes (the line under the page title) that differ from the defaults in
+ * App.tsx: this CRM has current statuses, not stage history, and its country
+ * comes from the lead's IP.
+ */
+export const TAB_LEDE: Partial<Record<string, string>> = {
+  deals: 'Где сейчас лиды периода: текущий статус каждой заявки в таблице заявок сайта.',
+  geo: 'Расход из Meta по стране показа, квал-лиды из таблицы заявок по стране IP в момент заявки.',
+}

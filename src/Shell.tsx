@@ -1,11 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { CrmDaily, CrmHealth, DailyRow, Dataset, Lang, Metrics } from './types'
 import { LANGS } from './types'
-import { aggregate, type DateBasis, type Filters, type Index, type Preset } from './lib/data'
-import { dateFull, dateHuman, int, money, moneySmart, pct } from './lib/format'
+import {
+  aggregate,
+  dailySeries,
+  filterRows,
+  splitByLang,
+  type DateBasis,
+  type Filters,
+  type Index,
+  type Preset,
+} from './lib/data'
+import { compact, dateFull, dateHuman, int, money, moneySmart, num1, pct, plural } from './lib/format'
 import { CRM_SOURCE_NOTE, LANG_LABEL, QUAL_HINT, REFRESH_URL, STALE_AFTER_HOURS, isAdmin } from './config'
-import { C, M } from './theme'
-import { Chips, Icon, InfoDot, Status } from './ui'
+import { C, M, STATUS, langColor } from './theme'
+import { Btn, Chips, FloatTip, Icon, InfoDot, Meter, Pill, Status, ThinBars, TipRow } from './ui'
 
 export type TabId = 'overview' | 'compare' | 'deals' | 'geo' | 'campaigns' | 'placements' | 'creatives'
 export interface Tab {
@@ -13,6 +22,10 @@ export interface Tab {
   label: string
   title: string
   icon: string
+  /** the sidebar section it sits under, as «Капитал и цели» on the finance page */
+  section?: string
+  /** one line under the page title */
+  lede?: string
 }
 
 /** Everything a screen needs; App computes it once for the current filter. */
@@ -50,585 +63,259 @@ export function monthToDate(ds: Dataset) {
   )
 }
 
-function useMedia(query: string) {
-  const [match, setMatch] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches)
-  useEffect(() => {
-    const mq = window.matchMedia(query)
-    const on = () => setMatch(mq.matches)
-    on()
-    mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [query])
-  return match
-}
+const MONTH_NOM = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь']
+export const planMonth = (ds: Dataset) => MONTH_NOM[Number(ds.date_max.slice(5, 7)) - 1]
 
-/** Collapses the top band once the page is scrolled; hysteresis so it never flickers at the edge. */
-export function useCompact() {
-  const [compact, setCompact] = useState(false)
-  useEffect(() => {
-    const on = () => {
-      const y = window.scrollY
-      setCompact((c) => (c ? y > 24 : y > 72))
-    }
-    on()
-    window.addEventListener('scroll', on, { passive: true })
-    return () => window.removeEventListener('scroll', on)
-  }, [])
-  return compact
-}
+/** `$12,3k` — the short money of the finance sidebar. */
+const moneyShort = (n: number) => '$' + compact(n)
 
-/** «Desa Harmonis 2» → DH, «Lagoon Resort» → LR: the first letters of the first two words. */
-export const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter((w) => /^\p{L}/u.test(w))
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join('')
-
-export function Monogram({
-  size = 40,
-  ring = C.graphite,
-  text,
-}: {
-  size?: number
-  ring?: string
-  text: string
-}) {
+/** The finance logo mark: a conic ring in the four meaning colours. */
+function LogoMark({ size = 22, hole = '#fafafa' }: { size?: number; hole?: string }) {
   return (
     <span
-      className="relative grid shrink-0 place-items-center rounded-full bg-[#4a4a47] font-display font-medium text-white"
-      style={{ width: size, height: size, fontSize: size * 0.36 }}
       aria-hidden
+      className="relative shrink-0 rounded-[7px]"
+      style={{
+        width: size,
+        height: size,
+        background: `conic-gradient(from 210deg, ${C.leads}, ${C.qual}, ${C.spend}, ${C.free}, ${C.leads})`,
+      }}
     >
-      {text}
-      <span
-        className="absolute -right-0.5 -top-0.5 rounded-full border-2 bg-signal"
-        style={{ width: size * 0.32, height: size * 0.32, borderColor: ring }}
-      />
+      <span className="absolute rounded-[3px]" style={{ inset: size * 0.27, background: hole }} />
     </span>
   )
 }
+export { LogoMark }
 
-const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)' // the iOS sheet curve
-
-// --------------------------------------------------- top band (desktop) ----
+// -------------------------------------------------------------- sidebar ----
 
 /**
- * The graphite band with the screen tabs. On wide screens the page title sits in
- * a «folder tab» cut out of the band. Once the page scrolls, the band dissolves
- * and the tabs gather into a floating glass capsule in the middle — the way the
- * tab bars of current iOS apps shrink away from the content.
+ * The finance sidebar: logo, screens (with counts), sections, the stream list
+ * where the finance page lists its accounts, and the quiet footer with the data
+ * time and the way out. From 900px down it turns into a sticky top strip with
+ * the screens as a sideways-scrolling row.
  */
-export function TopBand({
+export function Sidebar({
   ds,
+  idx,
+  filters,
+  setFilters,
   tabs,
   tab,
-  current,
   setTab,
   counts,
-  compact,
+  onLogout,
 }: {
   ds: Dataset
+  idx: Index
+  filters: Filters
+  setFilters: (f: Filters) => void
   tabs: Tab[]
   tab: TabId
-  current: Tab
   setTab: (t: TabId) => void
   counts: Partial<Record<TabId, number>>
-  compact: boolean
+  onLogout?: () => void
 }) {
-  const wide = useMedia('(min-width: 1440px)')
-  // where the pills start when the band is open: after the folder tab and its curve, or after the monogram
-  const openLeft = wide ? 364 : 76
-  const tr = `all 520ms ${EASE}`
+  const f = freshness(ds)
+  // spend per stream for the chosen dates, whatever stream is picked — the account balances
+  const streams = useMemo(() => {
+    const all = filterRows(ds, idx, { ...filters, lang: 'all' })
+    return { total: aggregate(all).spend, split: splitByLang(all, idx) }
+  }, [ds, idx, filters])
 
+  let lastSection: string | undefined
   return (
-    <header className="pointer-events-none sticky top-0 z-30 hidden h-[76px] md:block">
-      {/* the band itself — fades away as the capsule forms */}
-      <div
-        className="absolute inset-0 bg-graphite"
-        style={{ opacity: compact ? 0 : 1, transition: `opacity 420ms ${EASE}` }}
-      />
+    <aside
+      aria-label="Навигация"
+      className="sticky top-0 z-25 flex items-center gap-2 border-b border-hair bg-side px-3 py-2 pt-[max(8px,env(safe-area-inset-top))]
+                 nav:h-screen nav:flex-col nav:items-stretch nav:gap-1 nav:overflow-y-auto nav:border-b-0 nav:border-r nav:px-3 nav:py-3.5
+                 xl:top-3.5 xl:h-[calc(100vh-28px)]"
+    >
+      <div className="flex items-center gap-[9px] text-[16px] font-[650] tracking-[-0.02em] nav:px-2 nav:pb-3.5 nav:pt-1">
+        <LogoMark />
+        <span className="hidden truncate nav:inline">{ds.project}</span>
+      </div>
 
-      {/* folder tab with the screen title. Only the top-LEFT corner is rounded:
-          the top edge has to run straight into the S-curve, or a notch opens. */}
-      {wide && (
-        <div
-          className="absolute bottom-0 left-3 w-[288px]"
-          style={{
-            opacity: compact ? 0 : 1,
-            transform: compact ? 'translateY(-14px)' : 'none',
-            transition: tr,
-          }}
-        >
-          <div className="relative flex h-[62px] items-end rounded-tl-[26px] bg-fog pb-2 pl-6">
-            <div className="min-w-0">
-              <div className="text-[11.5px] font-semibold text-stone">{ds.project}</div>
-              <div key={current.id} className="rise truncate font-display text-[32px] font-normal leading-[1.05] text-coal">
-                {current.title}
-              </div>
-            </div>
-            <svg
-              className="absolute bottom-0 left-[calc(100%-1px)] h-[62px] w-[60px]"
-              viewBox="0 0 60 62"
-              preserveAspectRatio="none"
-              aria-hidden
-            >
-              <path d="M0 0 C32 0 27 62 60 62 L0 62 Z" fill={C.fog} />
-            </svg>
-          </div>
-        </div>
-      )}
-
-      {!wide && (
-        <div
-          className="absolute left-6 top-1/2 -translate-y-1/2"
-          style={{ opacity: compact ? 0 : 1, transition: tr }}
-        >
-          <Monogram size={36} text={initials(ds.project)} />
-        </div>
-      )}
-
-      {/* the tabs: inline in the band when open, a centred glass capsule when compact */}
       <nav
         data-tabbar
         role="tablist"
         aria-label="Разделы дашборда"
-        className="no-scrollbar pointer-events-auto absolute top-1/2 flex items-center overflow-x-auto"
-        style={{
-          left: compact ? '50%' : `${openLeft}px`,
-          transform: compact ? 'translate(-50%, -50%)' : 'translate(0, -50%)',
-          maxWidth: compact ? 'calc(100% - 32px)' : `calc(100% - ${openLeft + 16}px)`,
-          gap: compact ? 4 : 6,
-          padding: compact ? 5 : 0,
-          borderRadius: 999,
-          background: compact ? 'rgba(38, 38, 36, 0.78)' : 'rgba(38, 38, 36, 0)',
-          backdropFilter: compact ? 'blur(18px) saturate(1.6)' : 'none',
-          WebkitBackdropFilter: compact ? 'blur(18px) saturate(1.6)' : 'none',
-          boxShadow: compact
-            ? '0 18px 40px -18px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.12)'
-            : '0 0 0 rgba(0,0,0,0)',
-          transition: tr,
-        }}
+        className="nav-fade no-scrollbar flex min-w-0 flex-1 gap-0.5 overflow-x-auto pr-7 nav:grid nav:flex-none nav:overflow-visible nav:pr-0"
       >
         {tabs.map((t) => {
-          const active = t.id === tab
+          const head = t.section && t.section !== lastSection ? t.section : null
+          lastSection = t.section
+          const on = t.id === tab
           const n = counts[t.id]
           return (
-            <button
-              key={t.id}
-              data-tab={t.id}
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTab(t.id)}
-              className={`flex shrink-0 items-center gap-2 rounded-full font-semibold ${
-                active
-                  ? 'bg-white text-coal shadow-[0_8px_20px_-10px_rgba(0,0,0,.6)]'
-                  : compact
-                    ? 'text-white/80 hover:bg-white/10 hover:text-white'
-                    : 'bg-[#4a4a47] text-white/85 hover:bg-[#5a5a56] hover:text-white'
-              }`}
-              style={{
-                height: compact ? 38 : 48,
-                paddingLeft: compact ? 12 : 13,
-                paddingRight: compact ? 14 : 17,
-                fontSize: compact ? 13 : 14,
-                transition: tr,
-              }}
-            >
-              <Icon name={t.icon} size={compact ? 16 : 18} className={active ? 'text-coal' : 'text-white/70'} />
-              {t.label}
-              {n !== undefined && n > 0 && (
-                <span
-                  className={`tabular rounded-full px-1.5 py-px text-[11px] font-bold ${
-                    active ? 'bg-signal text-coal' : 'bg-white/15 text-white'
-                  }`}
-                >
-                  {int(n)}
-                </span>
-              )}
-            </button>
+            <div key={t.id} className="contents">
+              {head && <div className="hidden px-2.5 pb-1.5 pt-4 text-[12.5px] font-[520] text-stone nav:block">{head}</div>}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={on}
+                aria-current={on ? 'page' : undefined}
+                data-tab={t.id}
+                onClick={() => setTab(t.id)}
+                className={`flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[9px] px-2.5 py-[7px] text-left text-[13.5px] nav:w-full nav:py-2 nav:text-[14px] ${
+                  on ? 'bg-soft2 font-[620] text-coal' : 'font-[520] text-ink2 hover:bg-soft2 hover:text-coal'
+                }`}
+              >
+                <Icon name={t.icon} size={16} className={`hidden min-[521px]:block ${on ? 'text-coal' : 'text-stone'}`} />
+                <span>{t.label}</span>
+                {n !== undefined && n > 0 && (
+                  <b className="tabular ml-auto hidden text-[12px] font-medium text-stone nav:inline">{int(n)}</b>
+                )}
+              </button>
+            </div>
           )
         })}
       </nav>
 
-      {isAdmin() && (
-        <a
-          href={REFRESH_URL}
-          target="_blank"
-          rel="noreferrer"
-          className="pointer-events-auto absolute right-6 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-graphite2 text-white/80 hover:text-white"
-          style={{ opacity: compact ? 0 : 1, visibility: compact ? 'hidden' : 'visible', transition: tr }}
-          title="Открыть GitHub Actions и нажать Run workflow — пересборка занимает ~2 минуты"
-          aria-label="Обновить данные"
-        >
-          <Icon name="refresh" size={18} />
-        </a>
-      )}
-    </header>
-  )
-}
-
-// ------------------------------------------------------- phone: header ----
-
-/** Phones: a plain title bar that scrolls away — the sections live in the bottom bar. */
-export function MobileHeader({ ds, current }: { ds: Dataset; current: Tab }) {
-  const f = freshness(ds)
-  return (
-    <div className="flex items-center gap-3 bg-graphite px-4 pb-4 pt-[max(16px,env(safe-area-inset-top))] md:hidden">
-      <Monogram size={38} text={initials(ds.project)} />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[11.5px] font-semibold text-white/60">{ds.project}</div>
-        <div key={current.id} className="rise truncate font-display text-[26px] font-medium leading-tight text-white">
-          {current.title}
+      {/* streams — where the finance page lists its accounts */}
+      {streams.split.length > 1 && (
+        <div className="hidden nav:block">
+          <div className="flex items-center gap-1.5 px-2.5 pb-1.5 pt-4 text-[12.5px] font-[520] text-stone">Потоки</div>
+          <div className="grid gap-0.5">
+            <StreamRow
+              code="∑"
+              color={C.coal}
+              name="Все потоки"
+              value={moneyShort(streams.total)}
+              on={filters.lang === 'all'}
+              onClick={() => setFilters({ ...filters, lang: 'all' })}
+            />
+            {streams.split.map((s) => (
+              <StreamRow
+                key={s.lang}
+                code={LANG_LABEL[s.lang]}
+                color={langColor(s.lang)}
+                name={`Поток ${LANG_LABEL[s.lang]}`}
+                value={moneyShort(s.metrics.spend)}
+                sub={s.metrics.leads ? `CPL ${moneySmart(s.metrics.cpl)}` : undefined}
+                on={filters.lang === s.lang}
+                onClick={() => setFilters({ ...filters, lang: filters.lang === s.lang ? 'all' : s.lang })}
+              />
+            ))}
+          </div>
         </div>
-      </div>
-      <span className="flex shrink-0 items-center gap-1.5 text-[11.5px] font-semibold text-white/70">
-        <span className="h-2 w-2 rounded-full" style={{ background: f.stale ? C.ember : '#7fd19b' }} />
-        {f.at}
-      </span>
-    </div>
-  )
-}
-
-// --------------------------------------------------- phone: bottom bar ----
-
-/**
- * Phones: sections in a floating glass bar at the thumb, like an iOS tab bar.
- * Six sections do not fit 375px, so it scrolls sideways and keeps the active
- * one in view.
- */
-export function BottomBar({
-  tabs,
-  tab,
-  setTab,
-  counts,
-}: {
-  tabs: Tab[]
-  tab: TabId
-  setTab: (t: TabId) => void
-  counts: Partial<Record<TabId, number>>
-}) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = ref.current?.querySelector<HTMLElement>(`[data-tab="${tab}"]`)
-    el?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' })
-  }, [tab])
-
-  return (
-    <nav
-      aria-label="Разделы дашборда"
-      className="fixed inset-x-3 z-40 rounded-[30px] p-1.5 md:hidden"
-      style={{
-        bottom: 'max(12px, env(safe-area-inset-bottom))',
-        background: 'rgba(38, 38, 36, 0.8)',
-        backdropFilter: 'blur(20px) saturate(1.6)',
-        WebkitBackdropFilter: 'blur(20px) saturate(1.6)',
-        boxShadow: '0 20px 44px -18px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.12)',
-      }}
-    >
-      <div ref={ref} data-tabbar className="no-scrollbar flex gap-1 overflow-x-auto">
-        {tabs.map((t) => {
-          const active = t.id === tab
-          const n = counts[t.id]
-          return (
-            <button
-              key={t.id}
-              data-tab={t.id}
-              onClick={() => setTab(t.id)}
-              aria-current={active ? 'page' : undefined}
-              className={`relative flex h-[58px] min-w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-[24px] px-2.5 transition-colors duration-300 ${
-                active ? 'bg-white text-coal' : 'text-white/75 active:bg-white/10'
-              }`}
-            >
-              <span className="relative">
-                <Icon name={t.icon} size={21} stroke={1.8} />
-                {n !== undefined && n > 0 && (
-                  <span
-                    className={`tabular absolute -right-3.5 -top-1.5 rounded-full px-1 text-[9.5px] font-bold leading-[15px] ${
-                      active ? 'bg-signal text-coal' : 'bg-white/20 text-white'
-                    }`}
-                  >
-                    {int(n)}
-                  </span>
-                )}
-              </span>
-              <span className="text-[10.5px] font-semibold leading-none">{t.label}</span>
-            </button>
-          )
-        })}
-      </div>
-    </nav>
-  )
-}
-
-// -------------------------------------------------------------- vitals ----
-
-interface VitalProps {
-  label: string
-  icon: string
-  /** quals get the signal chip; everything else is graphite */
-  accent?: boolean
-  value: string
-  unit?: '$' | '%'
-  hint?: string
-  foot: React.ReactNode
-}
-
-/**
- * The six numbers that answer "how is it going", visible above every screen.
- * Each sits in its own white tile; the tiles are told apart by icon, weight and
- * the plan bar, not by six different hues. The only accent is the qual — the
- * number the whole campaign is bought for.
- */
-export function Vitals({ ds, metrics: m }: { ds: Dataset; metrics: Metrics }) {
-  const month = monthToDate(ds)
-  const hasCrm = m.qual_leads !== null
-  const cplOk = m.cpl <= ds.plan.cpl
-  const cpqlOk = (m.cpql ?? 0) <= ds.plan.cpql
-  // a zero in the plan means «no target set»: no bar, no «в цели» chip
-  const p = ds.plan
-
-  const items: VitalProps[] = [
-    {
-      label: 'Расход',
-      icon: 'wallet',
-      unit: '$',
-      value: int(m.spend),
-      foot: p.budget > 0 ? <PlanBar v={month.spend} t={p.budget} color={M.spend.c} /> : <Note />,
-    },
-    {
-      label: 'Лиды',
-      icon: 'user',
-      value: int(m.leads),
-      foot: p.leads > 0 ? <PlanBar v={month.leads} t={p.leads} color={M.leads.c} /> : <Note />,
-    },
-    {
-      label: 'Цена лида',
-      icon: 'tag',
-      unit: '$',
-      value: moneySmart(m.cpl).replace('$', ''),
-      foot:
-        p.cpl > 0 ? (
-          <Status ok={cplOk}>{cplOk ? `в цели ≤ ${money(p.cpl)}` : `выше цели ${money(p.cpl)}`}</Status>
-        ) : (
-          <Note />
-        ),
-    },
-    {
-      label: 'Квал-лиды',
-      icon: 'star',
-      accent: true,
-      value: hasCrm ? int(m.qual_leads!) : '—',
-      hint: QUAL_HINT,
-      foot: !hasCrm ? (
-        <Note>ждёт CRM</Note>
-      ) : p.qual > 0 ? (
-        <PlanBar v={month.qual_leads || 0} t={p.qual} color={M.qual.c} deep />
-      ) : (
-        <Note />
-      ),
-    },
-    {
-      label: 'Цена квала',
-      icon: 'target',
-      unit: m.qual_leads ? '$' : undefined,
-      value: m.qual_leads ? moneySmart(m.cpql!).replace('$', '') : '—',
-      hint: QUAL_HINT,
-      foot: !m.qual_leads ? (
-        <Note>нет квалов за период</Note>
-      ) : p.cpql > 0 ? (
-        <Status ok={cpqlOk}>{cpqlOk ? `в цели ≤ ${money(p.cpql)}` : `выше цели ${money(p.cpql)}`}</Status>
-      ) : (
-        <Note />
-      ),
-    },
-    {
-      label: '% квалификации',
-      icon: 'percent',
-      unit: hasCrm ? '%' : undefined,
-      value: hasCrm ? pct(m.qual_rate!, 1).replace('%', '') : '—',
-      foot: hasCrm ? <Note>из {int(m.crm_leads || 0)} лидов в CRM</Note> : <Note />,
-    },
-  ]
-
-  return (
-    <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6">
-      {items.map((it) => (
-        <Vital key={it.label} {...it} />
-      ))}
-    </div>
-  )
-}
-
-function Vital({ label, icon, accent = false, value, unit, hint, foot }: VitalProps) {
-  return (
-    <div className="panel flex min-w-0 flex-col rounded-[24px] p-4 sm:p-5">
-      <div className="flex items-center gap-2">
-        <span
-          className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${accent ? 'bg-signal text-coal' : 'bg-graphite text-white'}`}
-        >
-          <Icon name={icon} size={15} stroke={2} />
-        </span>
-        <span className="truncate text-[12.5px] font-bold text-stone">{label}</span>
-        {hint && <InfoDot text={hint} />}
-      </div>
-      <div className="mt-3 flex items-baseline gap-1 whitespace-nowrap font-display text-coal">
-        {unit === '$' && <span className="text-[20px] font-medium text-stone">$</span>}
-        <span className="tabular text-[30px] font-medium leading-none tracking-[-0.01em] sm:text-[36px]">{value}</span>
-        {unit === '%' && <span className="text-[18px] font-medium text-stone">%</span>}
-      </div>
-      <div className="mt-auto pt-3">{foot}</div>
-    </div>
-  )
-}
-
-function PlanBar({ v, t, color, deep = false }: { v: number; t: number; color: string; deep?: boolean }) {
-  const p = t > 0 ? (v / t) * 100 : 0
-  return (
-    <div>
-      <div className="hatch h-2 overflow-hidden rounded-full">
-        <div
-          className="h-full rounded-full"
-          style={{
-            width: `${Math.min(100, p)}%`,
-            background: color,
-            boxShadow: deep ? `inset 0 0 0 1px ${C.signalDeep}` : undefined,
-          }}
-        />
-      </div>
-      <div className="mt-1.5 text-[11.5px] font-semibold text-stone">
-        план месяца <span className="tabular text-coal">{pct(p, 1)}</span>
-      </div>
-    </div>
-  )
-}
-
-const Note = ({ children }: { children?: React.ReactNode }) => (
-  <div className="text-[11.5px] font-semibold text-stone">{children}</div>
-)
-
-// -------------------------------------------------------------- filters ----
-
-export function FilterRow({
-  ds,
-  filters,
-  setFilters,
-  presets,
-  dates = true,
-}: {
-  ds: Dataset
-  filters: Filters
-  setFilters: (f: Filters) => void
-  presets: Preset[]
-  /** off on screens that pick their own periods («Срез»): only the stream filter applies there */
-  dates?: boolean
-}) {
-  const activePreset = presets.find((p) => p.from === filters.from && p.to === filters.to)?.key
-  const f = freshness(ds)
-
-  return (
-    // phones: one sideways-scrolling strip instead of several wrapped rows
-    <div className="no-scrollbar -mx-4 flex items-center gap-2.5 overflow-x-auto px-4 pb-1 pt-5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 xl:pt-6">
-      {dates ? (
-        <>
-          <Chips
-            label="Период"
-            className="shrink-0 flex-nowrap sm:flex-wrap"
-            onFog
-            value={(activePreset || '') as string}
-            onChange={(k) => {
-              const p = presets.find((x) => x.key === k)
-              if (p) setFilters({ ...filters, from: p.from, to: p.to })
-            }}
-            options={presets.map((p) => ({ value: p.key, label: p.label, title: `${dateFull(p.from)} – ${dateFull(p.to)}` }))}
-          />
-
-          {/* always on screen: the dates in force, editable in place */}
-          <DateRange ds={ds} filters={filters} setFilters={setFilters} custom={!activePreset} />
-        </>
-      ) : (
-        <span className="flex h-10 shrink-0 items-center gap-2 rounded-full bg-paper px-4 text-[13px] font-semibold text-stone shadow-[0_4px_12px_-8px_rgba(18,18,17,.35)]">
-          <Icon name="calendar" size={16} />
-          Все данные с {dateFull(ds.date_min)} по {dateFull(ds.date_max)}
-        </span>
       )}
 
-      <div className="ml-auto flex shrink-0 items-center gap-2.5">
-        <span className="hidden md:inline-flex">
-          <Freshness f={f} />
-        </span>
-        <StaleChip ds={ds} />
-        <LangChips ds={ds} filters={filters} setFilters={setFilters} />
+      <div className="mt-auto hidden gap-0.5 border-t border-hair pt-3.5 nav:grid">
+        <div
+          className="flex items-center gap-2 px-2.5 py-1.5 text-[12.5px] text-stone"
+          title={
+            f.stale
+              ? `Обновление не приходило ${Math.floor(f.ageHours)} ч — обычно каждые 3 ч`
+              : 'Обновляется автоматически каждые 3 часа'
+          }
+        >
+          <span
+            className={`h-2 w-2 shrink-0 rounded-full ${f.stale ? '' : 'animate-pulse'}`}
+            style={{ background: f.stale ? C.ember : C.moss }}
+          />
+          <span className="tabular">
+            Данные на {f.at}
+            {f.stale && <span style={{ color: STATUS.bad.fg }}> · {Math.floor(f.ageHours)} ч назад</span>}
+          </span>
+        </div>
+        {isAdmin() && (
+          <a
+            href={REFRESH_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[14px] font-[520] text-ink2 hover:bg-soft2 hover:text-coal"
+            title="Открыть GitHub Actions и нажать Run workflow — пересборка занимает ~2 минуты"
+          >
+            <Icon name="refresh" size={16} className="text-stone" />
+            Обновить данные
+          </a>
+        )}
+        {onLogout && (
+          <button
+            type="button"
+            onClick={onLogout}
+            className="flex items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left text-[14px] font-[520] text-ink2 hover:bg-soft2 hover:text-coal"
+          >
+            <Icon name="logout" size={16} className="text-stone" />
+            Выйти
+          </button>
+        )}
       </div>
-    </div>
+    </aside>
   )
 }
 
-function DateRange({
-  ds,
-  filters,
-  setFilters,
-  custom,
+function StreamRow({
+  code,
+  color,
+  name,
+  value,
+  sub,
+  on,
+  onClick,
 }: {
-  ds: Dataset
-  filters: Filters
-  setFilters: (f: Filters) => void
-  /** dates picked by hand rather than by a preset: the field takes the active look */
-  custom: boolean
+  code: string
+  color: string
+  name: string
+  value: string
+  sub?: string
+  on: boolean
+  onClick: () => void
 }) {
-  const input = `bg-transparent tabular text-[13px] font-semibold outline-none min-w-0 ${
-    custom ? 'text-white [color-scheme:dark]' : 'text-coal [color-scheme:light]'
-  }`
   return (
-    <label
-      className={`flex h-10 shrink-0 items-center gap-2 rounded-full px-4 transition-colors ${
-        custom
-          ? 'bg-graphite text-white/70 shadow-[0_8px_18px_-10px_rgba(18,18,17,.7)]'
-          : 'bg-paper text-stone shadow-[0_4px_12px_-8px_rgba(18,18,17,.35)]'
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={on}
+      className={`grid w-full grid-cols-[26px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-[9px] px-2.5 py-[7px] text-left ${
+        on ? 'bg-soft2' : 'hover:bg-soft2'
       }`}
     >
-      <Icon name="calendar" size={16} />
-      <input
-        type="date"
-        aria-label="С даты"
-        value={filters.from}
-        min={ds.date_min}
-        max={filters.to}
-        onChange={(e) => setFilters({ ...filters, from: e.target.value || ds.date_min })}
-        className={input}
-      />
-      <span>–</span>
-      <input
-        type="date"
-        aria-label="По дату"
-        value={filters.to}
-        min={filters.from}
-        max={ds.date_max}
-        onChange={(e) => setFilters({ ...filters, to: e.target.value || ds.date_max })}
-        className={input}
-      />
-    </label>
+      <span className="grid h-6 w-6 place-items-center rounded-[7px] text-[10px] font-bold text-white" style={{ background: color }}>
+        {code}
+      </span>
+      <span className="min-w-0">
+        <span className={`block truncate text-[13.5px] ${on ? 'font-[620]' : 'font-[560]'}`}>{name}</span>
+        {sub && <span className="tabular block text-[11.5px] text-stone">{sub}</span>}
+      </span>
+      <span className="tabular whitespace-nowrap text-[12.5px] text-stone">{value}</span>
+    </button>
   )
 }
 
-function Freshness({ f }: { f: ReturnType<typeof freshness> }) {
+// -------------------------------------------------------------- top bar ----
+
+/** Sticky top bar of the content column: breadcrumbs left, the stream switch right. */
+export function TopBar({
+  ds,
+  current,
+  filters,
+  setFilters,
+}: {
+  ds: Dataset
+  current: Tab
+  filters: Filters
+  setFilters: (f: Filters) => void
+}) {
   return (
-    <span
-      className="inline-flex h-10 items-center gap-2 rounded-full px-3 text-[12.5px] font-semibold text-stone"
-      title={
-        f.stale
-          ? `Обновление не приходило ${Math.floor(f.ageHours)} ч — обычно каждые 3 ч`
-          : 'Обновляется автоматически каждые 3 часа'
-      }
-    >
-      <span
-        className={`h-2 w-2 rounded-full ${f.stale ? '' : 'animate-pulse'}`}
-        style={{ background: f.stale ? C.ember : C.moss }}
-      />
-      <span className="tabular">данные на {f.at}</span>
-      {f.stale && <span style={{ color: C.ember }}>· {Math.floor(f.ageHours)} ч назад</span>}
-    </span>
+    <header className="sticky top-0 z-20 hidden items-center gap-3.5 border-b border-hair bg-white/90 px-6 py-3 backdrop-blur-[10px] nav:flex">
+      <div className="flex min-w-0 items-center gap-2 whitespace-nowrap text-[13.5px]">
+        <span className="truncate text-stone">{ds.project}</span>
+        <Icon name="chevron" size={13} className="text-pebble" />
+        <b className="font-semibold">{current.title}</b>
+      </div>
+      <div className="ml-auto flex items-center gap-2.5">
+        <StaleChip ds={ds} />
+        <LangChips ds={ds} filters={filters} setFilters={setFilters} />
+        {isAdmin() && (
+          <Btn primary href={REFRESH_URL} title="Открыть GitHub Actions и нажать Run workflow — пересборка занимает ~2 минуты">
+            <Icon name="refresh" size={15} />
+            Обновить
+          </Btn>
+        )}
+      </div>
+    </header>
   )
 }
 
@@ -643,17 +330,349 @@ function LangChips({
 }) {
   const present = new Set(ds.campaigns.map((c) => c.lang))
   const langOptions = LANGS.filter((l) => present.has(l)).map((l: Lang) => ({ value: l, label: LANG_LABEL[l] }))
-  // a single language leaves nothing to filter
   if (langOptions.length < 2) return null
   return (
     <Chips
       label="Поток"
-      className="flex-nowrap sm:flex-wrap"
-      onFog
       value={filters.lang}
       onChange={(v) => setFilters({ ...filters, lang: v })}
       options={[{ value: 'all' as const, label: 'Все потоки' }, ...langOptions]}
     />
+  )
+}
+
+// ------------------------------------------------------------ page head ----
+
+/**
+ * Title, one line about the screen, and the period — always on screen with its
+ * dates editable in place (no button to open first). On phones the stream switch
+ * joins it, since the top bar is gone there.
+ */
+export function PageHead({
+  ds,
+  title,
+  lede,
+  filters,
+  setFilters,
+  presets,
+  dates = true,
+}: {
+  ds: Dataset
+  title: string
+  lede?: string
+  filters: Filters
+  setFilters: (f: Filters) => void
+  presets: Preset[]
+  dates?: boolean
+}) {
+  const activePreset = presets.find((p) => p.from === filters.from && p.to === filters.to)?.key
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <div className="min-w-0 max-w-[720px]">
+        <h1 key={title} className="rise text-[21px] font-[650] leading-tight">
+          {title}
+        </h1>
+        {lede && <p className="mt-[3px] text-[13.5px] text-stone">{lede}</p>}
+      </div>
+      <div className="no-scrollbar -mx-3.5 flex w-[calc(100%+28px)] items-center gap-2 overflow-x-auto px-3.5 nav:mx-0 nav:w-auto nav:flex-wrap nav:justify-end nav:overflow-visible nav:px-0">
+        {dates ? (
+          <>
+            <Chips
+              label="Период"
+              value={(activePreset || '') as string}
+              onChange={(k) => {
+                const p = presets.find((x) => x.key === k)
+                if (p) setFilters({ ...filters, from: p.from, to: p.to })
+              }}
+              options={presets.map((p) => ({ value: p.key, label: p.label, title: `${dateFull(p.from)} – ${dateFull(p.to)}` }))}
+            />
+            <DateRange ds={ds} filters={filters} setFilters={setFilters} custom={!activePreset} />
+          </>
+        ) : (
+          <span className="inline-flex h-9 shrink-0 items-center gap-[7px] rounded-[10px] border border-hair2 bg-white px-3.5 text-[13.5px] font-[560] text-ink2">
+            <Icon name="calendar" size={15} className="text-stone" />
+            Все данные с {dateFull(ds.date_min)} по {dateFull(ds.date_max)}
+          </span>
+        )}
+        <span className="flex shrink-0 items-center gap-2 nav:hidden">
+          <StaleChip ds={ds} />
+          <LangChips ds={ds} filters={filters} setFilters={setFilters} />
+        </span>
+      </div>
+    </div>
+  )
+}
+
+function DateRange({
+  ds,
+  filters,
+  setFilters,
+  custom,
+}: {
+  ds: Dataset
+  filters: Filters
+  setFilters: (f: Filters) => void
+  /** dates picked by hand rather than by a preset: the field takes the active edge */
+  custom: boolean
+}) {
+  const input = 'tabular min-w-0 bg-transparent text-[13px] font-[560] text-coal outline-none [color-scheme:light]'
+  return (
+    <label
+      className={`flex h-9 shrink-0 items-center gap-2 rounded-[10px] border bg-white px-3 transition-colors ${
+        custom ? 'border-[#257de0] shadow-[0_0_0_3px_rgba(37,125,224,.12)]' : 'border-hair2 hover:bg-soft'
+      }`}
+    >
+      <Icon name="calendar" size={15} className="text-stone" />
+      <input
+        type="date"
+        aria-label="С даты"
+        value={filters.from}
+        min={ds.date_min}
+        max={filters.to}
+        onChange={(e) => setFilters({ ...filters, from: e.target.value || ds.date_min })}
+        className={input}
+      />
+      <span className="text-stone">–</span>
+      <input
+        type="date"
+        aria-label="По дату"
+        value={filters.to}
+        min={filters.from}
+        max={ds.date_max}
+        onChange={(e) => setFilters({ ...filters, to: e.target.value || ds.date_max })}
+        className={input}
+      />
+    </label>
+  )
+}
+
+// ----------------------------------------------------------------- KPIs ----
+
+interface Bucket {
+  from: string
+  to: string
+  spend: number
+  leads: number
+  qual: number
+}
+
+/** Days rolled into at most `max` bars, so a whole year still reads as a sparkline. */
+function buckets(rows: DailyRow[], crmRows: CrmDaily[] | null, max = 16): Bucket[] {
+  const pts = dailySeries(rows, crmRows)
+  const size = Math.max(1, Math.ceil(pts.length / max))
+  const out: Bucket[] = []
+  for (let i = 0; i < pts.length; i += size) {
+    const chunk = pts.slice(i, i + size)
+    out.push({
+      from: chunk[0].date,
+      to: chunk[chunk.length - 1].date,
+      spend: chunk.reduce((s, p) => s + p.spend, 0),
+      leads: chunk.reduce((s, p) => s + p.leads, 0),
+      qual: chunk.reduce((s, p) => s + (p.qual_leads || 0), 0),
+    })
+  }
+  return out
+}
+
+const bucketTitle = (b: Bucket) => (b.from === b.to ? dateHuman(b.from) : `${dateHuman(b.from)} – ${dateHuman(b.to)}`)
+
+interface KpiProps {
+  label: string
+  icon: string
+  color: string
+  value: string
+  hint?: string
+  pill?: React.ReactNode
+  note?: React.ReactNode
+  viz?: React.ReactNode
+  valueColor?: string
+}
+
+/**
+ * The six numbers that answer «how is it going», above every screen, in the
+ * finance KPI tile: a coloured icon square, the label, a pill on the right, the
+ * big figure, one muted line and a small picture at the foot.
+ */
+export function Vitals({
+  ds,
+  metrics: m,
+  rows,
+  crmRows,
+  days,
+}: {
+  ds: Dataset
+  metrics: Metrics
+  rows: DailyRow[]
+  crmRows: CrmDaily[] | null
+  /** days in the chosen period, for the per-day pace when the month has no plan */
+  days: number
+}) {
+  const month = monthToDate(ds)
+  const mName = planMonth(ds)
+  const hasCrm = m.qual_leads !== null
+  // a zero in the plan means «no target set»: no plan pill, no target meter, no «в цели»
+  const p = ds.plan
+  const cplOk = m.cpl <= p.cpl
+  const cpqlOk = (m.cpql ?? 0) <= p.cpql
+  const bs = useMemo(() => buckets(rows, crmRows), [rows, crmRows])
+  const d = Math.max(1, days)
+  const pace = (v: number, fmt: (n: number) => string) => (
+    <>
+      ≈ <b className="font-semibold text-coal">{fmt(v / d)}</b> в день
+    </>
+  )
+  const planPill = (v: number, t: number, what: string) =>
+    t > 0 ? (
+      <Pill tone="out" title={`План на ${mName}: ${what} — ${pct((v / t) * 100, 1)}, фильтр периода не влияет`}>
+        {pct((v / t) * 100, 1)} плана
+      </Pill>
+    ) : undefined
+  const planNote = (v: number, t: number, fmt: (n: number) => string) => (
+    <>
+      {mName}: <b className="font-semibold text-coal">{fmt(v)}</b> из {fmt(t)}
+    </>
+  )
+  const sparkTip = (key: 'spend' | 'leads' | 'qual', label: string, color: string, fmt: (n: number) => string) => (i: number) => (
+    <>
+      <b className="font-[620]">{bucketTitle(bs[i])}</b>
+      <TipRow label={label} value={fmt(bs[i][key])} color={color} />
+    </>
+  )
+  // without a target, a price tile shows its own trend: the price of each bar's days
+  const priceBars = (num: 'spend', den: 'leads' | 'qual', label: string, unit: string) => {
+    const vals = bs.map((b) => (b[den] ? b[num] / b[den] : 0))
+    const seen = vals.filter((v) => v > 0)
+    const total = den === 'leads' ? m.leads : m.qual_leads || 0
+    return {
+      // too few days with a price for a trend: the formula itself, so the tile is never blank
+      note:
+        seen.length > 1
+          ? `по дням от ${moneySmart(Math.min(...seen))} до ${moneySmart(Math.max(...seen))}`
+          : `${money(m.spend)} расхода / ${int(total)} ${unit}`,
+      viz:
+        seen.length > 1 ? (
+          <ThinBars
+            values={vals}
+            color={C.ink2}
+            tip={(i) => (
+              <>
+                <b className="font-[620]">{bucketTitle(bs[i])}</b>
+                <TipRow label={label} value={vals[i] ? moneySmart(vals[i]) : '—'} color={C.ink2} />
+              </>
+            )}
+          />
+        ) : undefined,
+    }
+  }
+  const cplTrend = priceBars('spend', 'leads', 'Цена лида', plural(m.leads, 'лид', 'лида', 'лидов'))
+  const cpqlTrend = priceBars('spend', 'qual', 'Цена квала', plural(m.qual_leads || 0, 'квал', 'квала', 'квалов'))
+
+  const items: KpiProps[] = [
+    {
+      label: 'Расход',
+      icon: 'wallet',
+      color: M.spend.c,
+      value: money(m.spend),
+      pill: planPill(month.spend, p.budget, `${money(month.spend)} из ${money(p.budget)}`),
+      note: p.budget > 0 ? planNote(month.spend, p.budget, money) : pace(m.spend, money),
+      viz: bs.length > 1 && <ThinBars values={bs.map((b) => b.spend)} color={M.spend.c} tip={sparkTip('spend', 'Расход', M.spend.c, money)} />,
+    },
+    {
+      label: 'Лиды',
+      icon: 'user',
+      color: M.leads.c,
+      value: int(m.leads),
+      pill: planPill(month.leads, p.leads, `${int(month.leads)} из ${int(p.leads)}`),
+      note: p.leads > 0 ? planNote(month.leads, p.leads, int) : pace(m.leads, num1),
+      viz: bs.length > 1 && <ThinBars values={bs.map((b) => b.leads)} color={M.leads.c} tip={sparkTip('leads', 'Лиды', M.leads.c, int)} />,
+    },
+    {
+      label: 'Цена лида',
+      icon: 'tag',
+      color: C.coal,
+      value: m.leads ? moneySmart(m.cpl) : '—',
+      pill: m.leads && p.cpl > 0 ? <Status ok={cplOk}>{cplOk ? 'в цели' : 'выше цели'}</Status> : undefined,
+      note: p.cpl > 0 ? `цель ≤ ${money(p.cpl)}` : m.leads ? cplTrend.note : 'нет лидов за период',
+      viz: m.leads > 0 && (p.cpl > 0 ? <TargetMeter v={m.cpl} t={p.cpl} ok={cplOk} /> : cplTrend.viz),
+    },
+    {
+      label: 'Квал-лиды',
+      icon: 'star',
+      color: M.qual.c,
+      hint: QUAL_HINT,
+      value: hasCrm ? int(m.qual_leads!) : '—',
+      pill: hasCrm ? planPill(month.qual_leads || 0, p.qual, `${int(month.qual_leads || 0)} из ${int(p.qual)}`) : undefined,
+      note: !hasCrm ? 'ждёт CRM' : p.qual > 0 ? planNote(month.qual_leads || 0, p.qual, int) : pace(m.qual_leads || 0, num1),
+      viz: hasCrm && bs.length > 1 && <ThinBars values={bs.map((b) => b.qual)} color={M.qual.c} tip={sparkTip('qual', 'Квал-лиды', M.qual.c, int)} />,
+    },
+    {
+      label: 'Цена квала',
+      icon: 'target',
+      color: C.coal,
+      hint: QUAL_HINT,
+      value: m.qual_leads ? moneySmart(m.cpql!) : '—',
+      pill: m.qual_leads && p.cpql > 0 ? <Status ok={cpqlOk}>{cpqlOk ? 'в цели' : 'выше цели'}</Status> : undefined,
+      note: !m.qual_leads ? 'нет квалов за период' : p.cpql > 0 ? `цель ≤ ${money(p.cpql)}` : cpqlTrend.note,
+      viz: !!m.qual_leads && (p.cpql > 0 ? <TargetMeter v={m.cpql!} t={p.cpql} ok={cpqlOk} /> : cpqlTrend.viz),
+    },
+    {
+      label: 'Квалификация',
+      icon: 'percent',
+      color: M.rate.c,
+      value: hasCrm ? pct(m.qual_rate!, 1) : '—',
+      note: hasCrm ? `из ${int(m.crm_leads || 0)} лидов в CRM` : undefined,
+      viz: hasCrm && <Meter value={m.qual_rate || 0} color={M.rate.c} />,
+    },
+  ]
+
+  return (
+    <div className="@container">
+      <div className="grid grid-cols-2 gap-2.5 @[600px]:grid-cols-3 @[600px]:gap-3.5 @[1060px]:grid-cols-6">
+        {items.map((it) => (
+          <Kpi key={it.label} {...it} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Kpi({ label, icon, color, value, hint, pill, note, viz }: KpiProps) {
+  // One fixed skeleton for all six tiles: title, a pill row of fixed height (empty
+  // when there is no pill), the figure, a two-line note, the picture at the foot.
+  // With the pill sharing the title row, it wrapped in some tiles and not in
+  // others, and the big figures stood at different heights.
+  return (
+    <div className="kpi-dots relative grid min-w-0 grid-rows-[auto_auto_auto_auto_1fr] overflow-hidden rounded-[14px] border border-hair bg-white px-3.5 pb-3.5 pt-3.5 shadow-[0_1px_2px_rgba(24,24,27,.04)] sm:px-[18px] sm:pt-4">
+      <div className="relative z-[1] flex min-w-0 items-center gap-2 text-[13.5px] font-[520] text-ink2">
+        <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] text-white" style={{ background: color }}>
+          <Icon name={icon} size={12} stroke={2.1} />
+        </span>
+        <span className="truncate">{label}</span>
+        {hint && <InfoDot text={hint} />}
+      </div>
+      <div className="relative z-[1] mt-2 flex h-[22px] min-w-0 items-center">{pill}</div>
+      <div className="fig relative z-[1] mt-1.5 whitespace-nowrap text-[25px] leading-[1.15] text-coal sm:text-[30px]">{value}</div>
+      <div className="relative z-[1] mt-0.5 min-h-[38px] text-[12.5px] leading-[19px] text-stone">{note}</div>
+      <div className="relative z-[1] mt-2 self-end">{viz}</div>
+    </div>
+  )
+}
+
+/** A price against its target: the fill is the price, the black tick is the target. */
+function TargetMeter({ v, t, ok }: { v: number; t: number; ok: boolean }) {
+  const [tip, setTip] = useState<{ x: number; y: number } | null>(null)
+  const max = Math.max(v, t) * 1.25
+  return (
+    <div onMouseMove={(e) => setTip({ x: e.clientX, y: e.clientY })} onMouseLeave={() => setTip(null)} className="py-3">
+      <Meter value={v} max={max} tick={t} color={ok ? C.moss : C.ember} />
+      {tip && (
+        <FloatTip x={tip.x} y={tip.y}>
+          <TipRow label="Факт" value={moneySmart(v)} />
+          <TipRow label="Цель" value={money(t)} />
+          <TipRow label={ok ? 'Запас' : 'Перерасход'} value={pct((Math.abs(t - v) / t) * 100, 1)} />
+        </FloatTip>
+      )}
+    </div>
   )
 }
 
@@ -680,28 +699,28 @@ export function Banners({ ds }: { ds: Dataset }) {
   const broken = brokenSources(ds)
   if (!broken.length) return null
   return (
-    <div className="mt-5 space-y-3">
+    <div className="grid gap-3">
       {broken.map(({ id, h }) => (
         <div
           key={id}
           role="status"
-          className="flex items-start gap-3 rounded-[24px] border-2 bg-white px-5 py-4"
-          style={{ borderColor: C.ember }}
+          className="grid grid-cols-[26px_minmax(0,1fr)] gap-3 rounded-[14px] border px-4 py-3.5"
+          style={{ borderColor: '#f3c4c4', background: '#fffafa' }}
         >
-          <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ember text-[12px] font-bold text-white">
-            !
+          <span className="grid h-[26px] w-[26px] place-items-center rounded-full" style={{ background: STATUS.bad.bg, color: STATUS.bad.fg }}>
+            <Icon name="alert" size={14} stroke={2} />
           </span>
-          <div className="min-w-0 flex-1">
-            <div className="text-[14px] font-bold text-coal">
+          <div className="min-w-0">
+            <div className="text-[13.5px] font-semibold text-coal">
               {h.stale ? 'Данные заморожены' : 'Данные под вопросом'}
-              {h.tab && <span className="font-medium text-stone"> · лист «{h.tab}»</span>}
+              {h.tab && <span className="font-normal text-stone"> · лист «{h.tab}»</span>}
             </div>
-            <p className="mt-1 text-[13px] leading-relaxed text-stone">{h.message}</p>
-            {h.hint && <p className="mt-1 text-[13px] leading-relaxed text-stone">{h.hint}</p>}
+            <p className="mt-1 text-[13px] leading-relaxed text-ink2">{h.message}</p>
+            {h.hint && <p className="mt-1 text-[13px] leading-relaxed text-ink2">{h.hint}</p>}
             {h.stale && h.frozen_at && (
               <p className="mt-2 text-[12.5px] leading-relaxed text-stone">
                 {AFFECTED[id] || 'Показатели с этого листа'} показывают последние достоверные данные от{' '}
-                <span className="font-bold text-coal">{stamp(h.frozen_at)}</span>. Реклама Meta и второй лист CRM
+                <span className="font-semibold text-coal">{stamp(h.frozen_at)}</span>. Реклама Meta и второй лист CRM
                 обновляются как обычно.
               </p>
             )}
@@ -713,14 +732,9 @@ export function Banners({ ds }: { ds: Dataset }) {
                 </span>
               )}
               {isAdmin() ? (
-                <a
-                  href={REFRESH_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-full bg-ember px-3 py-1 font-bold text-white"
-                >
+                <Btn sm primary href={REFRESH_URL}>
                   Обновить данные
-                </a>
+                </Btn>
               ) : (
                 <span>после исправления данные подтянутся в течение 3 часов</span>
               )}
@@ -737,11 +751,10 @@ function StaleChip({ ds }: { ds: Dataset }) {
   if (!stale.length) return null
   const worst = stale.reduce((a, b) => (a.h.frozen_at! < b.h.frozen_at! ? a : b))
   return (
-    <span
-      className="inline-flex h-10 items-center gap-1.5 rounded-full bg-ember px-3 text-[12px] font-bold text-white"
-      title={stale.map(({ h }) => `${h.tab}: ${h.message || ''}`).join('\n')}
-    >
-      CRM на {dateFull(worst.h.frozen_at!.slice(0, 10))}
+    <span title={stale.map(({ h }) => `${h.tab}: ${h.message || ''}`).join('\n')}>
+      <Pill tone="bad" icon="alert">
+        CRM на {dateFull(worst.h.frozen_at!.slice(0, 10))}
+      </Pill>
     </span>
   )
 }
@@ -749,10 +762,12 @@ function StaleChip({ ds }: { ds: Dataset }) {
 // --------------------------------------------------------------- footer ----
 
 export function Footer({ ds }: { ds: Dataset }) {
+  const f = freshness(ds)
   return (
-    <footer className="mt-12 flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-5 text-[12px] font-medium text-stone">
+    <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-hair pt-4 text-[12px] text-stone">
       <span>
         {ds.project} · Meta Ads, кабинет {ds.account.name} · Meta Marketing API{ds.crm && ' + выгрузка CRM'}
+        <span className="nav:hidden"> · данные на {f.at}</span>
       </span>
       <span>
         Обновляется автоматически каждые 3 часа · лид = событие «lead» · {CRM_SOURCE_NOTE}
