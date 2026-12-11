@@ -1,0 +1,133 @@
+@import 'tailwindcss';
+
+/*
+ * Redesign tokens. The page keeps the reference's warm grey and graphite band,
+ * but everything that carries a number sits on a WHITE card with near-black
+ * figures: the first pass put chalk cards on a fog page with light grey type,
+ * and the numbers dissolved into one flat sheet. Colour stays restrained —
+ * graphite for money, olive → signal for results (see theme.ts).
+ */
+@theme {
+  --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Jost', 'Manrope', sans-serif;
+
+  --color-desk: #cbcac3;      /* behind the app frame */
+  --color-fog: #e2e1db;       /* app body, the folder tab */
+  --color-card: #ffffff;      /* every card */
+  --color-soft: #f1f0ec;      /* tiles inside cards, idle chips, table head */
+  --color-zebra: #f8f8f5;     /* every other table row */
+  --color-paper: #ffffff;     /* raised pills on the fog */
+  --color-hair: #e6e4de;      /* hairlines inside cards */
+  --color-graphite: #2e2e2c;  /* nav band, dark pills, active chips */
+  --color-graphite2: #454542; /* hover on graphite */
+  --color-coal: #121211;      /* numbers and primary text */
+  --color-stone: #4f4d48;     /* secondary text — dark enough to read at a glance */
+  --color-pebble: #8a8881;    /* tertiary text, dashes */
+  --color-signal: #e2f03a;    /* the one accent */
+  --color-ember: #c2502c;     /* over target, losses — brick, not traffic-light red */
+  --color-moss: #2f7d4f;      /* in target — forest */
+}
+
+@layer base {
+  html { color-scheme: light; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--color-desk);
+    color: var(--color-coal);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-coal);
+    outline-offset: 2px;
+  }
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Card: white sheet with a hairline edge, lifted off the warm grey page. */
+.panel {
+  background: var(--color-card);
+  border-radius: 28px;
+  border: 1px solid rgba(18, 18, 17, 0.06);
+  box-shadow:
+    0 1px 2px rgba(18, 18, 17, 0.05),
+    0 14px 34px -22px rgba(18, 18, 17, 0.35);
+}
+
+/* Remaining-to-plan fill: the hatched band from the reference charts. */
+.hatch {
+  background-color: var(--color-soft);
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(18, 18, 17, 0.13) 0 1.5px,
+    transparent 1.5px 6px
+  );
+}
+
+/* ---- tables: a grey head band, zebra rows, hover --------------------------- */
+.tbl { border-collapse: separate; border-spacing: 0; }
+.tbl thead th {
+  background: var(--color-soft);
+  color: var(--color-stone);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.tbl thead th:first-child { border-radius: 14px 0 0 14px; }
+.tbl thead th:last-child { border-radius: 0 14px 14px 0; }
+.tbl tbody tr:nth-child(even) > td { background: var(--color-zebra); }
+.tbl tbody tr:hover > td { background: #f0efea; }
+.tbl tbody td { border-bottom: 1px solid var(--color-hair); }
+.tbl tfoot td { border-top: 2px solid var(--color-coal); font-weight: 700; }
+
+/* ---- screen switching -------------------------------------------------- */
+@keyframes screen-from-right {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes screen-from-left {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.screen-right { animation: screen-from-right 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.screen-left { animation: screen-from-left 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.rise { animation: rise 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(200, 216, 20, 0.6); }
+  100% { box-shadow: 0 0 0 14px rgba(200, 216, 20, 0); }
+}
+.signal-pulse { animation: pulse-ring 2.4s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-right,
+  .screen-left,
+  .rise,
+  .signal-pulse { animation: none; }
+  * { transition-duration: 0s !important; }
+}
+
+/* Browser autofill paints the password field light blue; keep it the white pill.
+   The ring lives on the wrapper, so the input's own box-shadow is free for this. */
+.gate-input:-webkit-autofill,
+.gate-input:-webkit-autofill:hover,
+.gate-input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 100px #fff inset;
+  -webkit-text-fill-color: var(--color-coal);
+  caret-color: var(--color-coal);
+}
+
+/* horizontal scrollers (tabs on mobile) without a visible bar */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #bdbbb4; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
