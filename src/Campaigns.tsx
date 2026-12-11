@@ -50,7 +50,8 @@ function cellsWidth(hasCrm: boolean, stageN: number): number {
 }
 const ROW_CHROME = 24 + 14 + 12 + 12 + 2 * 30 + 30
 // bg-inherit: the sticky cell takes the opaque background of its row, hover and open state included
-const STICKY = 'sticky left-0 z-10 bg-inherit self-stretch flex items-center gap-3 flex-1 min-w-0'
+// on a phone the numbers leave no room for the name: the name takes its own line, the numbers go under it
+const STICKY = 'sticky left-0 z-10 bg-inherit self-stretch flex items-center gap-3 flex-1 min-w-0 max-sm:basis-full max-sm:pb-1'
 
 function Cells({
   m,
@@ -71,7 +72,7 @@ function Cells({
 }) {
   const dash = <span className="text-pebble">—</span>
   return (
-    <div className="flex shrink-0 items-center gap-2 text-[13.5px] tabular">
+    <div className="flex shrink-0 items-center gap-2 text-[13.5px] tabular max-sm:w-full max-sm:justify-end max-sm:pb-2.5">
       <span className="w-20 text-right font-semibold text-coal sm:w-24">{noSpend ? dash : money(m.spend)}</span>
       <span className="w-[52px] text-right text-coal">{noSpend ? dash : int(m.leads)}</span>
       <span className="w-[68px] text-right text-coal">{noSpend ? dash : moneySmart(m.cpl)}</span>
@@ -269,7 +270,7 @@ export default function Campaigns({ ds, idx, rows, crmRows, filters, basis }: Sc
                     setOpenAdset(null)
                   }}
                   aria-expanded={open}
-                  className={`flex w-full items-center text-left transition-colors ${open ? 'bg-soft' : 'bg-card hover:bg-soft'}`}
+                  className={`flex w-full items-center text-left transition-colors max-sm:flex-wrap ${open ? 'bg-soft' : 'bg-card hover:bg-soft'}`}
                 >
                   <div className={`${STICKY} py-3 pl-3 pr-3`}>
                     <div
@@ -278,13 +279,13 @@ export default function Campaigns({ ds, idx, rows, crmRows, filters, basis }: Sc
                     />
                     <Chevron open={open} />
                     <div className="relative flex min-w-0 flex-1 items-center gap-2">
-                      <span className="truncate text-[13.5px] font-[600] text-coal" title={camp?.name}>
+                      <span className="truncate text-[13.5px] font-[600] text-coal max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]" title={camp?.name}>
                         {camp?.name || c.id}
                       </span>
                       {camp && <LangTag lang={camp.lang} />}
                     </div>
                   </div>
-                  <div className="pr-3">
+                  <div className="pr-3 max-sm:w-full">
                     <Cells
                       m={c.m}
                       crm={byCamp.get(c.id)}
@@ -343,7 +344,7 @@ export default function Campaigns({ ds, idx, rows, crmRows, filters, basis }: Sc
             )
           })}
           {(byCamp.get(WHATSAPP_ID)?.qual || stageByCamp.get(WHATSAPP_ID)) && (
-            <div className="flex items-center bg-card">
+            <div className="flex items-center bg-card max-sm:flex-wrap">
               <div className={`${STICKY} py-3 pl-3 pr-3`}>
                 <span className="w-[22px]" />
                 <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -352,7 +353,7 @@ export default function Campaigns({ ds, idx, rows, crmRows, filters, basis }: Sc
                   <InfoDot text={WHATSAPP_HINT} />
                 </div>
               </div>
-              <div className="pr-3">
+              <div className="pr-3 max-sm:w-full">
                 <Cells
                   m={noMetrics}
                   crm={byCamp.get(WHATSAPP_ID)}
@@ -413,11 +414,11 @@ function AdsetList({
             <button
               onClick={() => setOpenAdset(open ? null : s.id)}
               aria-expanded={open}
-              className="flex w-full items-center gap-3 rounded-[9px] bg-card pr-3 text-left transition-colors hover:bg-soft"
+              className="flex w-full items-center gap-3 rounded-[9px] bg-card pr-3 text-left transition-colors hover:bg-soft max-sm:flex-wrap max-sm:gap-0"
             >
               <div className={`${STICKY} rounded-l-[9px] py-2 pl-2`}>
                 <Chevron open={open} />
-                <span className="min-w-0 flex-1 truncate text-[13.5px] font-[520] text-ink2" title={adset?.name}>
+                <span className="min-w-0 flex-1 truncate text-[13.5px] font-[520] text-ink2 max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]" title={adset?.name}>
                   {adset?.name || s.id}
                 </span>
               </div>
@@ -481,7 +482,7 @@ function AdList({
             disabled={!ad}
             onClick={() => ad && onOpen(ad)}
             title={ad ? `Открыть креатив ${ad.name}` : undefined}
-            className="group/ad flex w-full items-center gap-3 rounded-[9px] bg-card pr-3 text-left transition-colors hover:bg-soft"
+            className="group/ad flex w-full items-center gap-3 rounded-[9px] bg-card pr-3 text-left transition-colors hover:bg-soft max-sm:flex-wrap max-sm:gap-0"
           >
             <div className={`${STICKY} rounded-l-[9px] py-1.5 pl-2`}>
               <span className="w-[22px]" />
@@ -497,7 +498,7 @@ function AdList({
                   <span className="block h-9 w-[20px] rounded-md bg-soft2" />
                 )}
               </span>
-              <span className="min-w-0 truncate text-[13px] text-stone transition-colors group-hover/ad:text-coal">
+              <span className="min-w-0 truncate text-[13px] text-stone transition-colors group-hover/ad:text-coal max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]">
                 {ad?.name || a.id}
               </span>
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-[7px] border border-hair2 bg-white text-coal opacity-0 transition-opacity group-hover/ad:opacity-100 group-focus-visible/ad:opacity-100">

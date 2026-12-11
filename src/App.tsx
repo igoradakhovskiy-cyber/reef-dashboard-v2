@@ -16,8 +16,6 @@ import { normalize } from './lib/adapt'
 import { TAB_LEDE } from './config'
 import Gate from './Gate'
 import { Banners, Footer, PageHead, Sidebar, TopBar, Vitals, type Tab, type TabId } from './Shell'
-import { int, money, moneySmart, plural } from './lib/format'
-import type { Metrics } from './types'
 import Overview from './Overview'
 import Deals from './Deals'
 import Geo from './Geo'
@@ -97,23 +95,6 @@ const ALL_TABS: Tab[] = [
     lede: 'Креативы с показами за период. Нажмите на карточку, чтобы открыть превью и все метрики.',
   },
 ]
-
-const MON_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
-const dayGen = (iso: string) => `${Number(iso.slice(8, 10))} ${MON_GEN[Number(iso.slice(5, 7)) - 1]}`
-
-/** One sentence for the overview, the way the finance page sums up its period. */
-function overviewLede(m: Metrics, from: string, to: string) {
-  const span = from === to ? `${dayGen(from)}` : `С ${dayGen(from)} по ${dayGen(to)}`
-  if (!m.spend && !m.leads) return `${span} реклама не откручивалась.`
-  let s = `${span} потрачено ${money(m.spend)}, пришло ${int(m.leads)} ${plural(m.leads, 'лид', 'лида', 'лидов')}`
-  if (m.leads) s += ` по ${moneySmart(m.cpl)}`
-  if (m.qual_leads !== null) {
-    s += m.qual_leads
-      ? `, из них ${int(m.qual_leads)} ${plural(m.qual_leads, 'квал-лид', 'квал-лида', 'квал-лидов')} по ${moneySmart(m.cpql!)}.`
-      : ', квал-лидов за период пока нет.'
-  } else s += '.'
-  return s
-}
 
 const tabFromHash = (): TabId | null => {
   const h = location.hash.replace(/^#\/?/, '')
@@ -317,14 +298,14 @@ export default function App() {
             <PageHead
               ds={ds}
               title={current.title}
-              lede={current.id === 'overview' ? overviewLede(metrics, filters.from, filters.to) : TAB_LEDE[current.id] ?? current.lede}
+              lede={current.id === 'overview' ? undefined : TAB_LEDE[current.id] ?? current.lede}
               filters={filters}
               setFilters={setFilters}
               presets={presets}
               dates={tab !== 'compare'}
             />
-            {/* the tiles sum up the chosen dates; «Срез» has its own periods and would contradict them */}
-            {tab !== 'compare' && (
+            {/* the tiles live on the overview only; the dates above are shared by every screen */}
+            {tab === 'overview' && (
               <Vitals ds={ds} metrics={metrics} rows={rows} crmRows={crmRows} days={daysBetween(filters.from, filters.to)} />
             )}
 
