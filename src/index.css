@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './toggle.css';
 
 /*
  * v3 tokens: the look of the personal finance dashboard. A light SaaS frame —
@@ -27,6 +28,8 @@
   --color-hair2: #e2e2e6;     /* edges of buttons and fields */
   --color-graphite: #18181b;  /* primary buttons, pressed segments */
   --color-graphite2: #3f3f46;
+  --color-onink: #ffffff;     /* text on graphite */
+  --color-thumb: #ffffff;     /* the slider under the pressed segment */
   --color-coal: #18181b;      /* numbers and primary text */
   --color-ink2: #3f3f46;
   --color-stone: #71717a;     /* secondary text */
@@ -39,8 +42,53 @@
   --color-moss: #0aac23;      /* in target */
 }
 
+/* What the tokens above do not name: hatching, dots, translucent bars, scrollbars. */
+:root {
+  --hatch: #e6e6ea;
+  --dots: #d9d9de;
+  --scroll: #d4d4d8;
+  --bar-page: 255, 255, 255;
+  --bar-nav: 250, 250, 250;
+}
+
+/* The dark side, taken from the finance dashboard. --lit is what the colour pairs of
+   theme.ts are mixed by: all of the light one here above, none of it below. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --lit: 0%;
+  --color-desk: #0b0b0d;
+  --color-fog: #131315;
+  --color-side: #101012;
+  --color-card: #18181b;
+  --color-soft: #202024;
+  --color-soft2: #2a2a2f;
+  --color-zebra: #18181b;
+  --color-paper: #18181b;
+  --color-hair: #26262b;
+  --color-hair2: #303036;
+  --color-graphite: #f4f4f5;
+  --color-graphite2: #d4d4d8;
+  --color-onink: #18181b;
+  --color-coal: #f4f4f5;
+  --color-ink2: #d4d4d8;
+  --color-stone: #a1a1aa;
+  --color-pebble: #85858f;
+  --color-signal: #2b2940;
+  --color-violet: #9887ef;
+  --color-orange: #e76624;
+  --color-blue: #338ced;
+  --color-ember: #eb6263;
+  --color-moss: #0aac23;
+  --color-thumb: #36363c;
+  --hatch: #26262b;
+  --dots: #2f2f35;
+  --scroll: #3a3a41;
+  --bar-page: 19, 19, 21;
+  --bar-nav: 16, 16, 18;
+}
+
 @layer base {
-  html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+  html { color-scheme: light; --lit: 100%; -webkit-text-size-adjust: 100%; }
   body {
     margin: 0;
     min-height: 100vh;
@@ -54,7 +102,7 @@
   }
   h1, h2, h3 { letter-spacing: -0.02em; text-wrap: balance; }
   :focus-visible {
-    outline: 2px solid #257de0;
+    outline: 2px solid var(--color-blue);
     outline-offset: 2px;
   }
   /* A grid's single implicit column never grows past its container: a wide table
@@ -81,8 +129,8 @@
 
 /* Remaining-to-plan fill: the hatched band of the finance flow chart. */
 .hatch {
-  background-color: #fff;
-  background-image: repeating-linear-gradient(135deg, #e6e6ea 0 2px, transparent 2px 6px);
+  background-color: var(--color-card);
+  background-image: repeating-linear-gradient(135deg, var(--hatch) 0 2px, transparent 2px 6px);
 }
 
 /* the faint dot field in the corner of every KPI tile */
@@ -93,7 +141,7 @@
   top: 26px;
   width: 120px;
   height: 70px;
-  background-image: radial-gradient(#d9d9de 1.1px, transparent 1.3px);
+  background-image: radial-gradient(var(--dots) 1.1px, transparent 1.3px);
   background-size: 7px 7px;
   -webkit-mask-image: radial-gradient(closest-side, #000 30%, transparent);
   mask-image: radial-gradient(closest-side, #000 30%, transparent);
@@ -178,13 +226,13 @@ button, a, label, [role='button'] { touch-action: manipulation; -webkit-tap-high
 
 /* the white below a sheet that is pulled up or bounces past its place */
 @media (max-width: 639.98px) {
-  .sheet::after { content: ''; position: absolute; inset: calc(100% - 1px) 0 auto; height: 60vh; background: #fff; }
+  .sheet::after { content: ''; position: absolute; inset: calc(100% - 1px) 0 auto; height: 60vh; background: var(--color-card); }
 }
 
 /* ---- floating bars: a translucent layer the content slides under ----
    No ruled line: a soft edge appears only when there is something beneath. */
 .bar {
-  --bar: 255, 255, 255;
+  --bar: var(--bar-page);
   background: rgba(var(--bar), 0.78);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   backdrop-filter: blur(20px) saturate(180%);
@@ -200,10 +248,10 @@ button, a, label, [role='button'] { touch-action: manipulation; -webkit-tap-high
   pointer-events: none;
 }
 [data-scrolled] .bar::after { opacity: 1; }
-.bar-side { --bar: 250, 250, 250; }
+.bar-side { --bar: var(--bar-nav); }
 @media (min-width: 900px) {
   /* the sidebar's paper belongs to the frame, so it has no gap above it while scrolling */
-  .frame { background: linear-gradient(90deg, var(--color-side) 243px, var(--color-hair) 243px 244px, #fff 244px); }
+  .frame { background: linear-gradient(90deg, var(--color-side) 243px, var(--color-hair) 243px 244px, var(--color-fog) 244px); }
   .bar-side { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .bar-side::after { display: none; }
 }
@@ -218,7 +266,7 @@ button, a, label, [role='button'] { touch-action: manipulation; -webkit-tap-high
   .seg:active { scale: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .bar:not(.bar-side) { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .bar:not(.bar-side) { background: var(--color-fog); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .bar-side { -webkit-backdrop-filter: none; backdrop-filter: none; }
   @media (max-width: 899.98px) { .bar-side { background: var(--color-side); } }
 }
@@ -229,13 +277,19 @@ button, a, label, [role='button'] { touch-action: manipulation; -webkit-tap-high
     --color-hair: #a1a1aa;
     --color-hair2: #71717a;
   }
+  :root[data-theme='dark'] {
+    --color-stone: #d4d4d8;
+    --color-pebble: #b8b8c0;
+    --color-hair: #63636c;
+    --color-hair2: #8a8a94;
+  }
 }
 
 /* Browser autofill paints the password field light blue; keep the field's own grey. */
 .gate-input:-webkit-autofill,
 .gate-input:-webkit-autofill:hover,
 .gate-input:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 100px #f5f5f6 inset;
+  -webkit-box-shadow: 0 0 0 100px var(--color-soft) inset;
   -webkit-text-fill-color: var(--color-coal);
   caret-color: var(--color-coal);
 }
@@ -261,5 +315,5 @@ button, a, label, [role='button'] { touch-action: manipulation; -webkit-tap-high
 input[type='date']::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }

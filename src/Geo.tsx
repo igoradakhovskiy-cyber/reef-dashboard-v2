@@ -3,7 +3,7 @@ import type { GeoRow } from './lib/data'
 import { geoTable, hasStageGeo } from './lib/data'
 import { int, money, moneySmart, pct, plural } from './lib/format'
 import { GEO_HINT, GEO_STAGES, stageLabel, stageShort } from './config'
-import { C, M, OTHER, PAL, inkOn, stageTone, tint } from './theme'
+import { C, M, OTHER, PAL, iconOn, inkOn, stageTone, tint } from './theme'
 import { Btn, Chips, Dash, Empty, HexBlock, Icon, Panel, PanelHead, Pill, type HexPart } from './ui'
 import type { ScreenProps } from './Shell'
 
@@ -209,7 +209,7 @@ export default function Geo({ ds, idx, filters }: ScreenProps) {
                     .slice()
                     .sort((a, b) => b.qual - a.qual || b.crm_leads - a.crm_leads)
                     .map((r) => (
-                      <span key={r.country} className="rounded-[7px] border border-hair2 bg-white px-2 py-0.5 text-stone">
+                      <span key={r.country} className="rounded-[7px] border border-hair2 bg-card px-2 py-0.5 text-stone">
                         <span className="text-coal">{r.name}</span>{' '}
                         <span className="tabular">
                           {int(r.crm_leads)} {plural(r.crm_leads, 'лид', 'лида', 'лидов')}
@@ -260,10 +260,10 @@ function Lead({
   best?: boolean
 }) {
   return (
-    <div className="kpi-dots relative grid gap-0.5 overflow-hidden rounded-[14px] border border-hair bg-white px-[18px] py-3.5 shadow-[0_1px_2px_rgba(24,24,27,.04)]">
+    <div className="kpi-dots relative grid gap-0.5 overflow-hidden rounded-[14px] border border-hair bg-card px-[18px] py-3.5 shadow-[0_1px_2px_rgba(24,24,27,.04)]">
       <div className="relative z-[1] flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2 text-[13.5px] font-[520] text-ink2">
-          <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] text-white" style={{ background: color }}>
+          <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px]" style={{ background: color, color: iconOn(color) }}>
             <Icon name={icon} size={12} stroke={2.1} />
           </span>
           <span className="truncate">{label}</span>

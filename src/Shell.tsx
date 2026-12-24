@@ -13,7 +13,8 @@ import {
 } from './lib/data'
 import { compact, dateFull, dateHuman, int, money, moneySmart, num1, pct, plural } from './lib/format'
 import { CRM_SOURCE_NOTE, LANG_LABEL, QUAL_HINT, REFRESH_URL, STALE_AFTER_HOURS, isAdmin } from './config'
-import { C, M, STATUS, langColor } from './theme'
+import { ALARM, C, M, STATUS, iconOn, langColor } from './theme'
+import { ThemeToggle } from './ThemeToggle'
 import { Btn, Chips, FloatTip, Icon, InfoDot, Meter, Pill, Status, ThinBars, TipRow, useEdges } from './ui'
 import { reducedMotion } from './lib/spring'
 
@@ -71,7 +72,7 @@ export const planMonth = (ds: Dataset) => MONTH_NOM[Number(ds.date_max.slice(5, 
 const moneyShort = (n: number) => '$' + compact(n)
 
 /** The finance logo mark: a conic ring in the four meaning colours. */
-function LogoMark({ size = 22, hole = '#fafafa' }: { size?: number; hole?: string }) {
+function LogoMark({ size = 22, hole = 'var(--color-side)' }: { size?: number; hole?: string }) {
   return (
     <span
       aria-hidden
@@ -192,6 +193,7 @@ export function Sidebar({
           )
         })}
       </nav>
+      <ThemeToggle phone />
 
       {/* streams — where the finance page lists its accounts */}
       {streams.split.length > 1 && (
@@ -293,7 +295,7 @@ function StreamRow({
         on ? 'bg-soft2' : 'hover:bg-soft2'
       }`}
     >
-      <span className="grid h-6 w-6 place-items-center rounded-[7px] text-[10px] font-bold text-white" style={{ background: color }}>
+      <span className="grid h-6 w-6 place-items-center rounded-[7px] text-[10px] font-bold" style={{ background: color, color: iconOn(color) }}>
         {code}
       </span>
       <span className="min-w-0">
@@ -329,6 +331,7 @@ export function TopBar({
       <div className="ml-auto flex items-center gap-2.5">
         <StaleChip ds={ds} />
         <LangChips ds={ds} filters={filters} setFilters={setFilters} />
+        <ThemeToggle />
         {isAdmin() && (
           <Btn primary href={REFRESH_URL} title="Открыть GitHub Actions и нажать Run workflow — пересборка занимает ~2 минуты">
             <Icon name="refresh" size={15} />
@@ -415,7 +418,7 @@ export function PageHead({
         {dates ? (
             <DateRange ds={ds} filters={filters} setFilters={setFilters} custom={!activePreset} />
         ) : (
-          <span className="inline-flex h-9 shrink-0 items-center gap-[7px] rounded-[10px] border border-hair2 bg-white px-3.5 text-[13.5px] font-[560] text-ink2">
+          <span className="inline-flex h-9 shrink-0 items-center gap-[7px] rounded-[10px] border border-hair2 bg-card px-3.5 text-[13.5px] font-[560] text-ink2">
             <Icon name="calendar" size={15} className="text-stone" />
             Все данные с {dateFull(ds.date_min)} по {dateFull(ds.date_max)}
           </span>
@@ -442,11 +445,11 @@ function DateRange({
   /** dates picked by hand rather than by a preset: the field takes the active edge */
   custom: boolean
 }) {
-  const input = 'tabular min-w-0 bg-transparent text-[13px] font-[560] text-coal outline-none [color-scheme:light]'
+  const input = 'tabular min-w-0 bg-transparent text-[13px] font-[560] text-coal outline-none'
   return (
     <label
-      className={`flex h-9 shrink-0 items-center gap-2 rounded-[10px] border bg-white px-3 transition-colors ${
-        custom ? 'border-[#257de0] shadow-[0_0_0_3px_rgba(37,125,224,.12)]' : 'border-hair2 hover:bg-soft'
+      className={`flex h-9 shrink-0 items-center gap-2 rounded-[10px] border bg-card px-3 transition-colors ${
+        custom ? 'border-blue shadow-[0_0_0_3px_rgba(37,125,224,.12)]' : 'border-hair2 hover:bg-soft'
       }`}
     >
       <Icon name="calendar" size={15} className="text-stone" />
@@ -674,9 +677,9 @@ function Kpi({ label, icon, color, value, hint, pill, note, viz }: KpiProps) {
   // With the pill sharing the title row, it wrapped in some tiles and not in
   // others, and the big figures stood at different heights.
   return (
-    <div className="kpi-dots relative grid min-w-0 grid-rows-[auto_auto_auto_auto_1fr] overflow-hidden rounded-[14px] border border-hair bg-white px-3.5 pb-3.5 pt-3.5 shadow-[0_1px_2px_rgba(24,24,27,.04)] sm:px-[18px] sm:pt-4">
+    <div className="kpi-dots relative grid min-w-0 grid-rows-[auto_auto_auto_auto_1fr] overflow-hidden rounded-[14px] border border-hair bg-card px-3.5 pb-3.5 pt-3.5 shadow-[0_1px_2px_rgba(24,24,27,.04)] sm:px-[18px] sm:pt-4">
       <div className="relative z-[1] flex min-w-0 items-center gap-2 text-[13.5px] font-[520] text-ink2">
-        <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] text-white" style={{ background: color }}>
+        <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px]" style={{ background: color, color: iconOn(color) }}>
           <Icon name={icon} size={12} stroke={2.1} />
         </span>
         <span className="truncate">{label}</span>
@@ -737,7 +740,7 @@ export function Banners({ ds }: { ds: Dataset }) {
           key={id}
           role="status"
           className="grid grid-cols-[26px_minmax(0,1fr)] gap-3 rounded-[14px] border px-4 py-3.5"
-          style={{ borderColor: '#f3c4c4', background: '#fffafa' }}
+          style={{ borderColor: ALARM.line, background: ALARM.bg }}
         >
           <span className="grid h-[26px] w-[26px] place-items-center rounded-full" style={{ background: STATUS.bad.bg, color: STATUS.bad.fg }}>
             <Icon name="alert" size={14} stroke={2} />

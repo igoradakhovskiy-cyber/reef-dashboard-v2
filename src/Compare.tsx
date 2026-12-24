@@ -20,7 +20,7 @@ import {
 import { int, money, moneySmart, num1, pct } from './lib/format'
 import { reducedMotion } from './lib/spring'
 import { BASIS_HINT, BASIS_LABEL, QUAL_HINT, STAGE_HINT, STATUS_HINT, stageLabel } from './config'
-import { C, M, STATUS, inkOn, stageTone, statusTone } from './theme'
+import { C, M, SHADE, STATUS, inkOn, stageTone, statusTone } from './theme'
 import { Chips, Icon, InfoDot, Panel, PanelHead } from './ui'
 import type { ScreenProps } from './Shell'
 import Campaigns from './Campaigns'
@@ -388,12 +388,12 @@ export default function Compare({ ds, idx, filters, basis, setBasis }: ScreenPro
                         onClick={() => setSel(i)}
                         aria-pressed={on}
                         className={`press flex w-full flex-col items-end rounded-[10px] border px-3 py-2 text-right ${
-                          on ? 'border-graphite bg-graphite text-white' : 'border-hair bg-white text-coal hover:bg-soft'
+                          on ? 'border-graphite bg-graphite text-onink' : 'border-hair bg-card text-coal hover:bg-soft'
                         }`}
                       >
                         <span
                           className={`mb-1 h-[18px] rounded-[5px] px-1.5 text-[10.5px] font-[560] leading-[18px] ${
-                            c.p.tag ? (on ? 'bg-white/15 text-white' : 'bg-soft text-stone') : 'invisible'
+                            c.p.tag ? (on ? 'bg-onink/15 text-onink' : 'bg-soft text-stone') : 'invisible'
                           }`}
                         >
                           {c.p.tag || '·'}
@@ -405,7 +405,7 @@ export default function Compare({ ds, idx, filters, basis, setBasis }: ScreenPro
                         >
                           {c.p.label}
                         </span>
-                        <span className={`text-[11.5px] ${on ? 'text-white/65' : 'text-stone'}`}>
+                        <span className={`text-[11.5px] ${on ? 'text-onink/65' : 'text-stone'}`}>
                           {c.p.sub}
                         </span>
                       </button>
@@ -702,7 +702,7 @@ function Td({ on, children }: { on: boolean; children: ReactNode }) {
   return (
     <td
       className="border-b border-hair bg-card px-3 py-2.5 text-right align-middle transition-colors group-hover:bg-soft"
-      style={on ? { boxShadow: 'inset 0 0 0 999px rgba(24, 24, 27, 0.035)' } : undefined}
+      style={on ? { boxShadow: `inset 0 0 0 999px ${SHADE}` } : undefined}
     >
       {children}
     </td>
@@ -790,11 +790,11 @@ function OpenRow({
               <button
                 type="button"
                 onClick={() => onOpen(i)}
-                className="group/open inline-flex h-[30px] items-center gap-1.5 rounded-[8px] border border-hair2 bg-white pl-2.5 pr-1 text-[13px] font-semibold text-coal
+                className="group/open inline-flex h-[30px] items-center gap-1.5 rounded-[8px] border border-hair2 bg-card pl-2.5 pr-1 text-[13px] font-semibold text-coal
                            transition-colors hover:bg-soft"
               >
                 {int(n)}
-                <span className="grid h-[22px] w-[22px] place-items-center rounded-[6px] bg-soft text-stone transition-colors group-hover/open:bg-graphite group-hover/open:text-white">
+                <span className="grid h-[22px] w-[22px] place-items-center rounded-[6px] bg-soft text-stone transition-colors group-hover/open:bg-graphite group-hover/open:text-onink">
                   <Icon name="arrow" size={11} stroke={2.2} />
                 </span>
               </button>
@@ -826,7 +826,7 @@ function StepButton({
       disabled={disabled}
       aria-label={label}
       title={label}
-      className="press hit grid h-8 w-8 place-items-center rounded-[9px] border border-hair2 bg-white text-coal
+      className="press hit grid h-8 w-8 place-items-center rounded-[9px] border border-hair2 bg-card text-coal
                  hover:bg-soft disabled:pointer-events-none disabled:opacity-35"
     >
       <Icon name="chevron" size={15} stroke={2.2} className={dir === 'older' ? 'rotate-180' : ''} />

@@ -129,7 +129,7 @@ function StageLine({ r, total, top, deepest }: { r: StageRow; total: number; top
   return (
     <div
       className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-[9px] px-2 py-2 sm:grid-cols-[minmax(0,1fr)_64px_72px_84px] ${
-        deepest ? 'bg-[#f0edfd]' : 'hover:bg-soft'
+        deepest ? 'bg-signal' : 'hover:bg-soft'
       } ${empty ? 'opacity-55' : ''}`}
     >
       <span className="flex min-w-0 items-center gap-2.5">
@@ -309,7 +309,7 @@ function StatusLine({ r, top, tone }: { r: StatusRow; top: number; tone: string 
   return (
     <div
       className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-[9px] px-2 py-2 sm:grid-cols-[minmax(0,1fr)_72px_96px] ${
-        mark ? 'bg-[#f0edfd]' : 'hover:bg-soft'
+        mark ? 'bg-signal' : 'hover:bg-soft'
       } ${empty ? 'opacity-55' : ''}`}
     >
       <span className="flex min-w-0 items-center gap-2.5">

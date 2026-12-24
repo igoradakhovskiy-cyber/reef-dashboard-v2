@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { LANG_LABEL } from './config'
-import { C, STATUS, langColor, mix } from './theme'
+import { C, M, STATUS, langColor, mix } from './theme'
 import { pct } from './lib/format'
 import { Spring, reducedMotion } from './lib/spring'
 
@@ -467,7 +467,7 @@ export function Chips<T extends string>({
       <span
         ref={thumb}
         aria-hidden
-        className="absolute bottom-[3px] left-0 top-[3px] rounded-[7px] bg-white opacity-0 shadow-[0_1px_2px_rgba(0,0,0,.08),0_0_0_1px_#ececef]"
+        className="absolute bottom-[3px] left-0 top-[3px] rounded-[7px] bg-thumb opacity-0 shadow-[0_1px_2px_rgba(0,0,0,.08),0_0_0_1px_var(--color-hair)]"
       />
       {options.map((o, i) => {
         const active = o.value === value
@@ -552,8 +552,8 @@ export function Btn({
     sm ? 'h-[30px] rounded-[8px] px-2.5 text-[12.5px]' : 'h-9 rounded-[10px] px-3.5 text-[13.5px]'
   } ${
     primary
-      ? 'border-graphite bg-graphite text-white hover:brightness-[1.15]'
-      : 'border-hair2 bg-white text-coal hover:bg-soft'
+      ? 'border-graphite bg-graphite text-onink hover:brightness-[1.15]'
+      : 'border-hair2 bg-card text-coal hover:bg-soft'
   } ${className}`
   if (href)
     return (
@@ -571,7 +571,7 @@ export function Btn({
 export function LangTag({ lang, className = '' }: { lang: string; className?: string }) {
   return (
     <span
-      className={`inline-flex h-[19px] shrink-0 items-center gap-1 rounded-[6px] border border-hair2 bg-white px-1.5 text-[10.5px] font-semibold tracking-wide text-ink2 ${className}`}
+      className={`inline-flex h-[19px] shrink-0 items-center gap-1 rounded-[6px] border border-hair2 bg-card px-1.5 text-[10.5px] font-semibold tracking-wide text-ink2 ${className}`}
     >
       <span className="h-1.5 w-1.5 rounded-full" style={{ background: langColor(lang) }} />
       {LANG_LABEL[lang] || lang.toUpperCase()}
@@ -599,9 +599,9 @@ const TONE: Record<Tone, CSSProperties> = {
   bad: { background: STATUS.bad.bg, color: STATUS.bad.fg },
   warn: { background: STATUS.warn.bg, color: STATUS.warn.fg },
   info: { background: STATUS.info.bg, color: STATUS.info.fg },
-  save: { background: '#f0edfd', color: C.qual },
+  save: { background: M.qual.soft, color: C.qual },
   mute: { background: C.soft, color: C.stone },
-  out: { background: '#fff', color: C.stone, boxShadow: `inset 0 0 0 1px ${C.hair2}` },
+  out: { background: C.card, color: C.stone, boxShadow: `inset 0 0 0 1px ${C.hair2}` },
 }
 
 /** The finance .pill: small tinted label. */
@@ -672,7 +672,7 @@ function Bubble({ text, anchor }: { text: string; anchor: Anchor }) {
       role="tooltip"
       style={style}
       className="tip-in pointer-events-none fixed z-[70] w-max max-w-[min(22rem,calc(100vw-1rem))] whitespace-pre-line
-                 rounded-[10px] border border-hair2 bg-white px-3 py-2.5 text-[12.5px] leading-relaxed text-ink2
+                 rounded-[10px] border border-hair2 bg-card px-3 py-2.5 text-[12.5px] leading-relaxed text-ink2
                  shadow-[0_12px_32px_rgba(24,24,27,.14),0_2px_6px_rgba(24,24,27,.06)]"
     >
       {text}
@@ -750,7 +750,7 @@ export function FloatTip({ x, y, children }: { x: number; y: number; children: R
       ref={ref}
       style={pos}
       className="pointer-events-none fixed z-[70] grid min-w-[190px] max-w-[280px] gap-[3px] rounded-[10px] border border-hair2
-                 bg-white px-3 py-2.5 text-[12.5px] shadow-[0_12px_32px_rgba(24,24,27,.14),0_2px_6px_rgba(24,24,27,.06)]"
+                 bg-card px-3 py-2.5 text-[12.5px] shadow-[0_12px_32px_rgba(24,24,27,.14),0_2px_6px_rgba(24,24,27,.06)]"
     >
       {children}
     </div>,
@@ -788,7 +788,7 @@ export function ChartTip({
   if (!active || !payload?.length) return null
   const p = payload[0].payload
   return (
-    <div className="grid min-w-[190px] gap-[3px] rounded-[10px] border border-hair2 bg-white px-3 py-2.5 text-[12.5px] shadow-[0_12px_32px_rgba(24,24,27,.14),0_2px_6px_rgba(24,24,27,.06)]">
+    <div className="grid min-w-[190px] gap-[3px] rounded-[10px] border border-hair2 bg-card px-3 py-2.5 text-[12.5px] shadow-[0_12px_32px_rgba(24,24,27,.14),0_2px_6px_rgba(24,24,27,.06)]">
       <b className="font-[620] text-coal">{title ? title(label || '') : label}</b>
       {rows.map((r) => (
         <TipRow key={r.key} label={r.label} color={r.color} value={r.fmt(p[r.key])} />
@@ -1005,9 +1005,9 @@ export function HexPie({
         <defs>
           {items.map((p, i) => (
             <radialGradient key={i} id={`${uid}-${i}`} gradientUnits="userSpaceOnUse" cx={cx} cy={cy} r={R}>
-              <stop offset="0" stopColor={mix(p.color, '#ffffff', 0.74)} />
-              <stop offset=".5" stopColor={mix(p.color, '#ffffff', 0.4)} />
-              <stop offset="1" stopColor={mix(p.color, '#ffffff', 0.06)} />
+              <stop offset="0" stopColor={mix(p.color, C.card, 0.74)} />
+              <stop offset=".5" stopColor={mix(p.color, C.card, 0.4)} />
+              <stop offset="1" stopColor={mix(p.color, C.card, 0.06)} />
             </radialGradient>
           ))}
         </defs>
@@ -1025,7 +1025,7 @@ export function HexPie({
             data-i={s.i}
             d={s.d}
             fill={`url(#${s.grad})`}
-            stroke="#fff"
+            stroke={C.card}
             strokeWidth={3.5}
             strokeLinejoin="round"
             onMouseMove={(e) => setHover({ i: s.i, x: e.clientX, y: e.clientY })}

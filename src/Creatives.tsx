@@ -117,7 +117,7 @@ function Card({ it, rank, top, onClick }: { it: Item; rank: number; top: boolean
     <button
       type="button"
       onClick={(e) => onClick(e.currentTarget)}
-      className="press-soft group grid overflow-hidden rounded-[14px] border border-hair bg-white text-left shadow-[0_1px_2px_rgba(24,24,27,.04)]
+      className="press-soft group grid overflow-hidden rounded-[14px] border border-hair bg-card text-left shadow-[0_1px_2px_rgba(24,24,27,.04)]
                  hover:border-hair2 hover:shadow-[0_4px_14px_rgba(0,0,0,.07)]"
     >
       <div className="relative m-1.5 mb-0 aspect-[4/5] overflow-hidden rounded-[10px] bg-soft2">
@@ -134,7 +134,7 @@ function Card({ it, rank, top, onClick }: { it: Item; rank: number; top: boolean
         )}
         <div className="absolute inset-x-0 top-0 flex items-center justify-between p-2">
           <span className="flex items-center gap-1">
-            <span className="tabular grid h-[19px] min-w-[19px] place-items-center rounded-[6px] bg-white px-1 text-[11px] font-semibold text-coal shadow-sm">
+            <span className="tabular grid h-[19px] min-w-[19px] place-items-center rounded-[6px] bg-card px-1 text-[11px] font-semibold text-coal shadow-sm">
               {rank}
             </span>
             <LangTag lang={group.lang} />
@@ -144,7 +144,7 @@ function Card({ it, rank, top, onClick }: { it: Item; rank: number; top: boolean
               лучший
             </Pill>
           ) : (
-            <span className="grid h-7 w-7 place-items-center rounded-[8px] bg-white/90 text-coal opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
+            <span className="grid h-7 w-7 place-items-center rounded-[8px] bg-card/90 text-coal opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
               <Icon name="arrow" size={13} />
             </span>
           )}

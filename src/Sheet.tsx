@@ -279,11 +279,11 @@ export function Sheet({
           {/* The rounded shell clips, the inner layer scrolls with its bar hidden: a
               scrollbar on the shell itself sat outside the rounded corner as a stray strip. */}
           <div
-            className="flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[20px] border border-hair bg-white
+            className="flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[20px] border border-hair bg-card
                        shadow-[0_24px_64px_rgba(24,24,27,.22),0_2px_6px_rgba(24,24,27,.06)] sm:max-h-[94dvh] sm:rounded-[18px]"
           >
             <div ref={grip} className="shrink-0 cursor-grab touch-none select-none px-5 pb-3 pt-2 active:cursor-grabbing sm:hidden">
-              <span aria-hidden className="mx-auto mb-2.5 block h-[5px] w-9 rounded-full bg-[#d4d4d8]" />
+              <span aria-hidden className="mx-auto mb-2.5 block h-[5px] w-9 rounded-full bg-[var(--scroll)]" />
               {head(close)}
             </div>
             <div ref={scroller} className="no-scrollbar min-h-0 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] sm:pb-0">

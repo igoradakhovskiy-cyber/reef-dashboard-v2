@@ -283,7 +283,7 @@ export default function App() {
     <div className="min-h-screen xl:py-3.5">
       <div
         ref={frame}
-        className="frame mx-auto min-h-screen bg-white nav:grid nav:grid-cols-[244px_minmax(0,1fr)]
+        className="frame mx-auto min-h-screen bg-fog nav:grid nav:grid-cols-[244px_minmax(0,1fr)]
                    xl:min-h-[calc(100vh-28px)] xl:max-w-[1520px] xl:overflow-clip xl:rounded-[18px] xl:border xl:border-hair2 xl:shadow-[0_1px_3px_rgba(0,0,0,.04)]"
       >
         <Sidebar

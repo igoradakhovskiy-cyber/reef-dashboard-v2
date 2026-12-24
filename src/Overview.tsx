@@ -343,14 +343,14 @@ function DealPath({ ds, idx, filters, metrics, basis, setBasis, goTo }: ScreenPr
                   <span className="relative grid h-10 w-10 place-items-center">
                     {deepest ? (
                       <span
-                        className="grid h-8 w-8 place-items-center rounded-full text-white shadow-[0_0_0_4px_#fff,0_0_0_7px_rgba(106,76,226,.18)]"
+                        className="grid h-8 w-8 place-items-center rounded-full text-white shadow-[0_0_0_4px_var(--color-card),0_0_0_7px_rgba(106,76,226,.18)]"
                         style={{ background: C.qual }}
                       >
                         <Icon name="check" size={16} stroke={2.4} />
                       </span>
                     ) : (
                       <span
-                        className="h-4 w-4 rounded-full shadow-[0_0_0_4px_#fff] transition-transform duration-200 ease-out group-hover:scale-125"
+                        className="h-4 w-4 rounded-full shadow-[0_0_0_4px_var(--color-card)] transition-transform duration-200 ease-out group-hover:scale-125"
                         style={{ background: tone }}
                       />
                     )}

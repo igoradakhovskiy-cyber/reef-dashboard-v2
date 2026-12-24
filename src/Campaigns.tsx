@@ -138,7 +138,7 @@ function Chevron({ open }: { open: boolean }) {
   return (
     <span
       className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[6px] border transition-[rotate,background-color,color,border-color] duration-300 ease-[cubic-bezier(.22,1,.36,1)] ${
-        open ? 'rotate-90 border-hair2 bg-white text-coal' : 'border-hair bg-soft text-stone'
+        open ? 'rotate-90 border-hair2 bg-card text-coal' : 'border-hair bg-soft text-stone'
       }`}
     >
       <Icon name="chevron" size={12} stroke={2.2} />
@@ -515,7 +515,7 @@ function AdList({
               <span className="min-w-0 truncate text-[13px] text-stone transition-colors group-hover/ad:text-coal max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]">
                 {ad?.name || a.id}
               </span>
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-[7px] border border-hair2 bg-white text-coal opacity-0 transition-opacity group-hover/ad:opacity-100 group-focus-visible/ad:opacity-100">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-[7px] border border-hair2 bg-card text-coal opacity-0 transition-opacity group-hover/ad:opacity-100 group-focus-visible/ad:opacity-100">
                 <Icon name="arrow" size={11} stroke={2.2} />
               </span>
             </div>
