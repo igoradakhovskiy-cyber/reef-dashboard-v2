@@ -34,7 +34,7 @@ import {
   stageLabel,
 } from './config'
 import { C, M, WA_COLOR, inkOn, langColor, stageTone, statusTone, tint } from './theme'
-import { Btn, ChartTip, Chips, Dash, Empty, HexBlock, Icon, InfoDot, Kv, Meter, Panel, PanelHead, Pill, Sq, Status } from './ui'
+import { Btn, ChartTip, Chips, Collapse, Dash, Empty, HexBlock, Icon, InfoDot, Kv, Meter, Panel, PanelHead, Pill, Sq, Status } from './ui'
 import { monthToDate, planMonth, type ScreenProps, type TabId } from './Shell'
 
 export default function Overview(props: ScreenProps & { goTo: (t: TabId) => void }) {
@@ -70,7 +70,9 @@ export default function Overview(props: ScreenProps & { goTo: (t: TabId) => void
 
 type Series = 'spend' | 'cpl' | 'ctr'
 
-const AXIS = { stroke: C.pebble, fontSize: 11, tickLine: false, axisLine: false, tick: { fill: C.pebble } }
+const AXIS = { stroke: C.stone, fontSize: 11, tickLine: false, axisLine: false, tick: { fill: C.stone } }
+/** The card stays with the pointer: the default 400ms glide lagged behind it. */
+const TIP = { isAnimationActive: false }
 
 function Dynamics({ rows, ds }: ScreenProps) {
   const [series, setSeries] = useState<Series>('spend')
@@ -146,6 +148,7 @@ function Dynamics({ rows, ds }: ScreenProps) {
                   <YAxis yAxisId="l" tickFormatter={(v) => '$' + compact(v)} {...AXIS} width={48} />
                   <YAxis yAxisId="r" orientation="right" tickFormatter={compact} {...AXIS} width={30} />
                   <Tooltip
+                    {...TIP}
                     cursor={{ fill: C.soft }}
                     content={
                       <ChartTip
@@ -175,6 +178,7 @@ function Dynamics({ rows, ds }: ScreenProps) {
                 <>
                   <YAxis tickFormatter={(v) => '$' + compact(v)} {...AXIS} width={44} />
                   <Tooltip
+                    {...TIP}
                     cursor={{ stroke: C.pebble, strokeDasharray: '3 4' }}
                     content={<ChartTip title={dateHuman} rows={[{ key: 'cpl', label: 'Цена лида', color: C.coal, fmt: moneySmart }]} />}
                   />
@@ -187,6 +191,7 @@ function Dynamics({ rows, ds }: ScreenProps) {
                 <>
                   <YAxis tickFormatter={(v) => v.toFixed(1) + '%'} {...AXIS} width={44} />
                   <Tooltip
+                    {...TIP}
                     cursor={{ stroke: C.pebble, strokeDasharray: '3 4' }}
                     content={<ChartTip title={dateHuman} rows={[{ key: 'ctr', label: 'CTR', color: C.free, fmt: (v: number) => pct(v) }]} />}
                   />
@@ -234,7 +239,7 @@ function PlanCard({ ds }: { ds: Dataset }) {
                   {r.label}
                 </span>
                 <span className="tabular text-[12.5px] text-stone">
-                  <b className="fig text-[18px] font-[640] text-coal">{r.fmt(r.v)}</b> из {r.fmt(r.t)}
+                  <b className="fig fig-s text-[18px] font-[640] text-coal">{r.fmt(r.v)}</b> из {r.fmt(r.t)}
                 </span>
               </div>
               <div className="flex items-center gap-3">
@@ -331,7 +336,7 @@ function DealPath({ ds, idx, filters, metrics, basis, setBasis, goTo }: ScreenPr
                   key={s.stage}
                   type="button"
                   onClick={() => goTo('deals')}
-                  className="group relative flex flex-col items-center rounded-[12px] px-1 pb-2 text-center transition-colors hover:bg-soft"
+                  className="press group relative row-span-5 grid grid-rows-subgrid justify-items-center rounded-[12px] px-1 pb-2 text-center hover:bg-soft"
                   title={`${s.label} · открыть воронку`}
                 >
                   {/* every station sits in the same 40px box, centred on the track */}
@@ -345,12 +350,12 @@ function DealPath({ ds, idx, filters, metrics, basis, setBasis, goTo }: ScreenPr
                       </span>
                     ) : (
                       <span
-                        className="h-4 w-4 rounded-full shadow-[0_0_0_4px_#fff] transition-transform group-hover:scale-125"
+                        className="h-4 w-4 rounded-full shadow-[0_0_0_4px_#fff] transition-transform duration-200 ease-out group-hover:scale-125"
                         style={{ background: tone }}
                       />
                     )}
                   </span>
-                  <span className="mt-2 flex min-h-[32px] items-start px-1 text-[12px] font-[520] leading-[1.3] text-stone group-hover:text-coal">
+                  <span className="mt-2 flex items-start px-1 text-[12px] font-[520] leading-[1.3] text-stone group-hover:text-coal">
                     {s.label}
                   </span>
                   <span className="fig mt-1 text-[26px] leading-none text-coal">{int(s.n)}</span>
@@ -655,7 +660,7 @@ function DataQuality({ ds }: { ds: Dataset }) {
         <span className="flex shrink-0 items-center gap-2 text-[12.5px] text-stone">
           {skipped > 0 && <span className="hidden sm:inline">{int(skipped)} не сопоставлено</span>}
           <span
-            className="grid h-8 w-8 place-items-center rounded-[9px] border border-hair bg-soft text-stone transition-transform"
+            className="grid h-8 w-8 place-items-center rounded-[9px] border border-hair bg-soft text-stone transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)]"
             style={{ transform: open ? 'rotate(90deg)' : 'none' }}
           >
             <Icon name="chevron" size={15} />
@@ -663,8 +668,9 @@ function DataQuality({ ds }: { ds: Dataset }) {
         </span>
       </button>
 
-      {open && (
-        <div className="rise mt-3.5 grid gap-6 border-t border-hair pt-3.5 text-[12.5px] lg:grid-cols-2">
+      <Collapse open={open}>
+        {() => (
+        <div className="mt-3.5 grid gap-6 border-t border-hair pt-3.5 text-[12.5px] lg:grid-cols-2">
           <div className="grid content-start gap-2.5">
             <div className="font-[620] text-coal">Лиды — лист «{c.tab}»</div>
             {reasons.map((r) => (
@@ -691,7 +697,8 @@ function DataQuality({ ds }: { ds: Dataset }) {
             </div>
           )}
         </div>
-      )}
+        )}
+      </Collapse>
     </Panel>
   )
 }
@@ -699,7 +706,7 @@ function DataQuality({ ds }: { ds: Dataset }) {
 function Reason({ label, n, note }: { label: string; n: number; note: string }) {
   return (
     <div className="flex items-start gap-3">
-      <span className="fig w-10 shrink-0 text-right text-[16px] leading-none text-coal">{int(n)}</span>
+      <span className="fig fig-s w-10 shrink-0 text-right text-[16px] leading-none text-coal">{int(n)}</span>
       <span className="text-stone">
         <span className="font-[560] text-coal">{label}</span> — {note}
       </span>

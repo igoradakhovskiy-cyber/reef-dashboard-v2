@@ -11,6 +11,8 @@
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Inter', ui-sans-serif, system-ui, sans-serif;
 
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1); /* a critically damped spring, for what cannot be grabbed */
+
   --breakpoint-nav: 56.25rem; /* 900px: sidebar from here up, top nav below — as on the finance page */
 
   --color-desk: #f1f2f4;      /* page behind the app frame */
@@ -28,7 +30,7 @@
   --color-coal: #18181b;      /* numbers and primary text */
   --color-ink2: #3f3f46;
   --color-stone: #71717a;     /* secondary text */
-  --color-pebble: #a1a1aa;    /* tertiary text, dashes */
+  --color-pebble: #8a8a94;    /* tertiary text, dashes, info marks */
   --color-signal: #f0edfd;    /* highlight background (violet tint) — text on it stays ink */
   --color-violet: #6a4ce2;    /* the qual */
   --color-orange: #f47230;    /* spend */
@@ -64,6 +66,8 @@
 .tabular { font-variant-numeric: tabular-nums; }
 /* big figures: Inter with tight tracking, the finance .kpi-v */
 .fig { font-variant-numeric: tabular-nums; letter-spacing: -0.035em; font-weight: 640; }
+/* the tighter the bigger: small figures keep more air between the digits */
+.fig-s { letter-spacing: -0.02em; }
 .font-display { letter-spacing: -0.025em; }
 
 /* Card: white sheet with a hairline edge — the finance .card */
@@ -127,6 +131,12 @@
 }
 
 /* ---- screen switching ---- */
+/* A screen arrives from the side its tab stands on: the strip on phones runs left
+   to right, the sidebar runs top to bottom. It never starts from an empty page. */
+@keyframes screen {
+  from { opacity: 0.4; transform: translate(var(--from-x, 0), var(--from-y, 0)); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes rise {
   from { opacity: 0.6; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
@@ -135,21 +145,90 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
-.rise { animation: rise 0.18s ease-out both; }
-.screen-right, .screen-left { animation: fade-in 0.2s ease-out both; }
-
-@keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgba(106, 76, 226, 0.45); }
-  100% { box-shadow: 0 0 0 12px rgba(106, 76, 226, 0); }
+.rise { animation: rise 0.28s var(--ease-settle) both; }
+.screen-right, .screen-left { animation: screen 0.32s var(--ease-settle) both; }
+.screen-right { --from-x: 16px; }
+.screen-left { --from-x: -16px; }
+@media (min-width: 900px) {
+  .screen-right { --from-x: 0; --from-y: 12px; }
+  .screen-left { --from-x: 0; --from-y: -12px; }
 }
-.signal-pulse { animation: pulse-ring 2.4s ease-out infinite; }
 
+/* ---- press: the answer comes on touch-down, the release springs back ---- */
+button, a, label, [role='button'] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.press, .press-soft {
+  transition: transform 0.35s var(--ease-settle), background-color 0.15s, color 0.15s, border-color 0.15s,
+    box-shadow 0.2s, filter 0.15s;
+}
+.press:active { transform: scale(0.96); transition-duration: 0.09s; }
+.press-soft:active { transform: scale(0.985); transition-duration: 0.09s; }
+.seg { transition: color 0.18s, scale 0.35s var(--ease-settle); }
+.seg:active { scale: 0.95; transition-duration: 0.09s; }
+/* a small control keeps its size and takes taps from 8px around it */
+.hit { position: relative; }
+.hit::before { content: ''; position: absolute; inset: -8px; }
+
+.fill { transition: transform 0.5s var(--ease-settle); }
+
+/* a hint grows out of the thing it explains: the anchor is its own origin point */
+@keyframes tip-in {
+  from { opacity: 0; scale: 0.94; }
+}
+.tip-in { transform-origin: 0 0; animation: tip-in 0.16s var(--ease-settle); }
+
+/* the white below a sheet that is pulled up or bounces past its place */
+@media (max-width: 639.98px) {
+  .sheet::after { content: ''; position: absolute; inset: calc(100% - 1px) 0 auto; height: 60vh; background: #fff; }
+}
+
+/* ---- floating bars: a translucent layer the content slides under ----
+   No ruled line: a soft edge appears only when there is something beneath. */
+.bar {
+  --bar: 255, 255, 255;
+  background: rgba(var(--bar), 0.78);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+.bar::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 18px;
+  background: linear-gradient(rgba(var(--bar), 0.78), rgba(var(--bar), 0));
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+[data-scrolled] .bar::after { opacity: 1; }
+.bar-side { --bar: 250, 250, 250; }
+@media (min-width: 900px) {
+  /* the sidebar's paper belongs to the frame, so it has no gap above it while scrolling */
+  .frame { background: linear-gradient(90deg, var(--color-side) 243px, var(--color-hair) 243px 244px, #fff 244px); }
+  .bar-side { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .bar-side::after { display: none; }
+}
+
+/* Less motion is not less feedback: nothing travels or scales, colours and fades stay. */
 @media (prefers-reduced-motion: reduce) {
-  .screen-right,
-  .screen-left,
-  .rise,
-  .signal-pulse { animation: none; }
-  * { transition-duration: 0s !important; }
+  .screen-right, .screen-left, .rise, .tip-in { animation: fade-in 0.2s ease-out both; }
+  *, *::before, *::after {
+    transition-property: opacity, color, background-color, border-color, box-shadow, filter !important;
+  }
+  .press:active, .press-soft:active { transform: none; filter: brightness(0.94); }
+  .seg:active { scale: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .bar:not(.bar-side) { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .bar-side { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  @media (max-width: 899.98px) { .bar-side { background: var(--color-side); } }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --color-stone: #52525b;
+    --color-pebble: #63636c;
+    --color-hair: #a1a1aa;
+    --color-hair2: #71717a;
+  }
 }
 
 /* Browser autofill paints the password field light blue; keep the field's own grey. */
@@ -164,13 +243,18 @@
 /* horizontal scrollers without a visible bar */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
-/* top nav on phones: the last tab fades out, telling there is more to scroll.
-   Phones only — in the sidebar the same mask ate the counts on the right. */
+/* A sideways strip fades at the edge that hides something (see useEdges), and only
+   there: the last tab is not dimmed once it is reached. Phones only — in the
+   sidebar the same mask ate the counts on the right. */
 @media (max-width: 899.98px) {
-  .nav-fade {
-    -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent);
-    mask-image: linear-gradient(90deg, #000 82%, transparent);
+  .edges {
+    --l: 0px;
+    --r: 0px;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--l) calc(100% - var(--r)), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 var(--l) calc(100% - var(--r)), transparent);
   }
+  .edges[data-l] { --l: 36px; }
+  .edges[data-r] { --r: 36px; }
 }
 
 /* date fields read as part of the button they sit in */

@@ -111,7 +111,7 @@ export default function App() {
   const [basis, setBasis] = useState<DateBasis>('lead')
   const [tab, setTabState] = useState<TabId>(() => tabFromHash() || 'overview')
   const [dir, setDir] = useState<'right' | 'left'>('right')
-  const screenTop = useRef<HTMLDivElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
 
   const local = import.meta.env.DEV && new URLSearchParams(location.search).has('local')
 
@@ -207,10 +207,8 @@ export default function App() {
         return next
       })
       if (location.hash !== '#' + next) history.replaceState(null, '', '#' + next)
-      // a new screen starts at its top, not wherever the previous one was scrolled to
-      const top = screenTop.current?.getBoundingClientRect().top ?? 0
-      // the top bar is sticky from 900px up; on phones the nav strip is
-      if (top < 0) window.scrollBy({ top: top - (window.innerWidth >= 900 ? 80 : 64) })
+      // a new screen starts at its top — the title and the dates, not the cards under them
+      window.scrollTo(0, 0)
     },
     [],
   )
@@ -245,6 +243,14 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [tabs, tab, setTab])
 
+  // the floating bars soften the content under them only once something is there
+  useEffect(() => {
+    const mark = () => frame.current?.toggleAttribute('data-scrolled', window.scrollY > 4)
+    mark()
+    window.addEventListener('scroll', mark, { passive: true })
+    return () => window.removeEventListener('scroll', mark)
+  }, [ds])
+
   // a tab that this dataset does not have falls back to the overview
   useEffect(() => {
     if (tabs.length && !tabs.some((t) => t.id === tab)) setTab('overview')
@@ -276,7 +282,8 @@ export default function App() {
   return (
     <div className="min-h-screen xl:py-3.5">
       <div
-        className="mx-auto min-h-screen bg-white nav:grid nav:grid-cols-[244px_minmax(0,1fr)]
+        ref={frame}
+        className="frame mx-auto min-h-screen bg-white nav:grid nav:grid-cols-[244px_minmax(0,1fr)]
                    xl:min-h-[calc(100vh-28px)] xl:max-w-[1520px] xl:overflow-clip xl:rounded-[18px] xl:border xl:border-hair2 xl:shadow-[0_1px_3px_rgba(0,0,0,.04)]"
       >
         <Sidebar
@@ -291,7 +298,7 @@ export default function App() {
           onLogout={logout}
         />
 
-        <div className="flex min-w-0 flex-col">
+        <div className="flex min-w-0 flex-col overflow-x-clip">
           <TopBar ds={ds} current={current} filters={filters} setFilters={setFilters} />
 
           <div className="grid min-w-0 gap-[18px] px-3.5 pb-14 pt-3.5 nav:px-6 nav:pt-[22px]">
@@ -309,7 +316,6 @@ export default function App() {
               <Vitals ds={ds} metrics={metrics} rows={rows} crmRows={crmRows} days={daysBetween(filters.from, filters.to)} />
             )}
 
-            <div ref={screenTop} className="-mt-[18px]" />
             <Banners ds={ds} />
 
             <main key={tab} className={`min-w-0 ${dir === 'right' ? 'screen-right' : 'screen-left'}`}>

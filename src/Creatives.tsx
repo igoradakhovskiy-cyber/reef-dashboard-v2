@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CreativeGroup, CrmDaily, Metrics } from './types'
 import { aggregate, crmByAd, groupBy, hasStageHistory, stageRowsFor, stagesByAd, type Index, type StageRow } from './lib/data'
 import { int, money, moneySmart, pct } from './lib/format'
 import { assetUrl, BASIS_LABEL, QUAL_HINT, STAGE_HINT, stageLabel } from './config'
 import { C, M, inkOn, stageTone } from './theme'
 import { Btn, Chips, Empty, Icon, InfoDot, Kv, LangTag, Panel, PanelHead, Pill } from './ui'
+import { Sheet } from './Sheet'
 import type { ScreenProps } from './Shell'
 
 type SortKey = 'qual' | 'cpql' | 'leads' | 'cpl' | 'spend' | 'ctr'
@@ -20,7 +20,7 @@ type Item = CreativeItem
 export default function Creatives({ ds, idx, rows, crmRows, filters, basis }: ScreenProps) {
   const hasCrm = !!crmRows
   const [sort, setSort] = useState<SortKey>(hasCrm ? 'qual' : 'leads')
-  const [open, setOpen] = useState<Item | null>(null)
+  const [open, setOpen] = useState<{ it: Item; from: HTMLElement } | null>(null)
 
   const items = useMemo<Item[]>(() => {
     const byKey = groupBy(rows, (r) => idx.adById.get(r.ad_id)?.name)
@@ -96,17 +96,17 @@ export default function Creatives({ ds, idx, rows, crmRows, filters, basis }: Sc
       ) : (
         <div className="grid grid-cols-2 gap-3 @[600px]:grid-cols-3 @[600px]:gap-3.5 @[860px]:grid-cols-4 @[1060px]:grid-cols-5 @[1400px]:grid-cols-6">
           {items.map((it, i) => (
-            <Card key={it.group.key} it={it} rank={i + 1} top={i === 0 && topIsMeaningful} onClick={() => setOpen(it)} />
+            <Card key={it.group.key} it={it} rank={i + 1} top={i === 0 && topIsMeaningful} onClick={(from) => setOpen({ it, from })} />
           ))}
         </div>
       )}
 
-      {open && <CreativeModal it={open} idx={idx} onClose={() => setOpen(null)} />}
+      {open && <CreativeModal key={open.it.group.key} it={open.it} from={open.from} request={open} idx={idx} onClose={() => setOpen(null)} />}
     </div>
   )
 }
 
-function Card({ it, rank, top, onClick }: { it: Item; rank: number; top: boolean; onClick: () => void }) {
+function Card({ it, rank, top, onClick }: { it: Item; rank: number; top: boolean; onClick: (from: HTMLElement) => void }) {
   const { group, m, stages } = it
   const [broken, setBroken] = useState(false)
   const deepest = [...stages].reverse().find((s) => s.depth > 0 && s.n > 0)
@@ -116,9 +116,9 @@ function Card({ it, rank, top, onClick }: { it: Item; rank: number; top: boolean
   return (
     <button
       type="button"
-      onClick={onClick}
-      className="group grid overflow-hidden rounded-[14px] border border-hair bg-white text-left shadow-[0_1px_2px_rgba(24,24,27,.04)]
-                 transition-[border-color,box-shadow] hover:border-hair2 hover:shadow-[0_4px_14px_rgba(0,0,0,.07)]"
+      onClick={(e) => onClick(e.currentTarget)}
+      className="press-soft group grid overflow-hidden rounded-[14px] border border-hair bg-white text-left shadow-[0_1px_2px_rgba(24,24,27,.04)]
+                 hover:border-hair2 hover:shadow-[0_4px_14px_rgba(0,0,0,.07)]"
     >
       <div className="relative m-1.5 mb-0 aspect-[4/5] overflow-hidden rounded-[10px] bg-soft2">
         {group.poster && !broken ? (
@@ -127,7 +127,7 @@ function Card({ it, rank, top, onClick }: { it: Item; rank: number; top: boolean
             alt={group.key}
             loading="lazy"
             onError={() => setBroken(true)}
-            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
           />
         ) : (
           <div className="absolute inset-0 grid place-items-center text-[12px] text-stone">нет постера</div>
@@ -157,7 +157,7 @@ function Card({ it, rank, top, onClick }: { it: Item; rank: number; top: boolean
         </div>
         {hasCrm ? (
           <div className="flex items-baseline gap-1.5">
-            <span className="fig text-[20px] leading-tight" style={{ color: m.qual_leads ? C.coal : C.pebble }}>
+            <span className="fig fig-s text-[20px] leading-tight" style={{ color: m.qual_leads ? C.coal : C.pebble }}>
               {int(m.qual_leads!)}
             </span>
             <span className="text-[12.5px] text-stone">
@@ -166,7 +166,7 @@ function Card({ it, rank, top, onClick }: { it: Item; rank: number; top: boolean
           </div>
         ) : (
           <div className="flex items-baseline gap-1.5">
-            <span className="fig text-[20px] leading-tight text-coal">{int(m.leads)}</span>
+            <span className="fig fig-s text-[20px] leading-tight text-coal">{int(m.leads)}</span>
             <span className="text-[12.5px] text-stone">лидов · {moneySmart(m.cpl)}</span>
           </div>
         )}
@@ -195,56 +195,58 @@ function Card({ it, rank, top, onClick }: { it: Item; rank: number; top: boolean
 /**
  * Preview and numbers of one creative. `context` narrows the numbers to one ad
  * (opened from a campaign row): it replaces the creative-wide counts under the
- * title and says whose numbers these are.
+ * title and says whose numbers these are. `from` is the card or row that opened it.
  */
 export function CreativeModal({
   it,
   idx,
   onClose,
   context,
+  from,
+  request,
 }: {
   it: Item
   idx: Index
   onClose: () => void
   context?: string
+  from?: HTMLElement | null
+  request?: unknown
 }) {
   const { group, m, stages } = it
   const [showPreview, setShowPreview] = useState(true)
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = ''
-    }
-  }, [onClose])
-
   const campaigns = group.campaign_ids.map((id) => idx.campById.get(id)?.name).filter(Boolean) as string[]
   const reached = stages.filter((s) => s.n > 0)
 
-  // Portalled: the screen wrapper animates `transform`, which would otherwise become
-  // the containing block of this fixed overlay and trap it inside the screen.
-  return createPortal(
-    <div
-      data-modal
-      className="fixed inset-0 z-50 grid place-items-center bg-[rgba(12,12,16,.42)] p-3 backdrop-blur-[2px] sm:p-6"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={group.key}
-    >
-      {/* The rounded shell clips, the inner layer scrolls with its bar hidden: a
-          scrollbar on the shell itself sat outside the rounded corner as a stray strip. */}
-      <div
-        className="rise w-full max-w-[980px] overflow-hidden rounded-[18px] border border-hair bg-white shadow-[0_12px_32px_rgba(24,24,27,.14),0_2px_6px_rgba(24,24,27,.06)]"
-        onClick={(e) => e.stopPropagation()}
+  const head = (close: () => void) => (
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          <h3 className="truncate text-[18px] font-[640] text-coal">{group.key}</h3>
+          <LangTag lang={group.lang} />
+        </div>
+        <p className="mt-0.5 text-[12.5px] text-stone">
+          {context || `${group.ad_ids.length} объявл. · ${campaigns.length} камп.`}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={close}
+        className="press hit grid h-8 w-8 shrink-0 place-items-center rounded-[9px] border border-hair bg-soft text-stone hover:text-coal"
+        aria-label="Закрыть"
       >
-        <div className="no-scrollbar flex max-h-[94vh] flex-col overflow-y-auto overscroll-contain sm:flex-row">
-          <div className="shrink-0 p-3 sm:w-[384px]">
+        <Icon name="close" size={15} />
+      </button>
+    </div>
+  )
+
+  return (
+    <Sheet label={group.key} head={head} from={from} request={request} onClose={onClose}>
+      {(close) => (
+        <div className="flex flex-col sm:flex-row">
+          <div className="shrink-0 px-3 pb-1 sm:w-[384px] sm:p-3">
             <div
-              className={`relative w-full overflow-hidden rounded-[12px] bg-soft2 ${
+              className={`relative mx-auto w-full max-w-[240px] overflow-hidden rounded-[12px] bg-soft2 sm:max-w-none ${
                 showPreview && group.preview_url ? 'aspect-[320/622]' : 'aspect-[9/16]'
               }`}
             >
@@ -257,26 +259,8 @@ export function CreativeModal({
             </div>
           </div>
 
-          <div className="grid min-w-0 flex-1 content-start gap-4 p-5 sm:pl-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h3 className="truncate text-[18px] font-[640] text-coal">{group.key}</h3>
-                  <LangTag lang={group.lang} />
-                </div>
-                <p className="mt-0.5 text-[12.5px] text-stone">
-                  {context || `${group.ad_ids.length} объявл. · ${campaigns.length} камп.`}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] border border-hair bg-soft text-stone transition-colors hover:text-coal"
-                aria-label="Закрыть"
-              >
-                <Icon name="close" size={15} />
-              </button>
-            </div>
+          <div className="grid min-w-0 flex-1 content-start gap-4 px-5 pb-6 pt-3 sm:p-5 sm:pl-3">
+            <div className="hidden sm:block">{head(close)}</div>
 
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               <Stat label="Расход" value={money(m.spend)} />
@@ -366,9 +350,8 @@ export function CreativeModal({
             </div>
           </div>
         </div>
-      </div>
-    </div>,
-    document.body,
+      )}
+    </Sheet>
   )
 }
 

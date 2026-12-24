@@ -18,6 +18,7 @@ import {
   type StageRow,
 } from './lib/data'
 import { int, money, moneySmart, num1, pct } from './lib/format'
+import { reducedMotion } from './lib/spring'
 import { BASIS_HINT, BASIS_LABEL, QUAL_HINT, STAGE_HINT, STATUS_HINT, stageLabel } from './config'
 import { C, M, STATUS, inkOn, stageTone, statusTone } from './theme'
 import { Chips, Icon, InfoDot, Panel, PanelHead } from './ui'
@@ -339,7 +340,7 @@ export default function Compare({ ds, idx, filters, basis, setBasis }: ScreenPro
   const openDetail = (i: number, v: View) => {
     setSel(i)
     setView(v)
-    requestAnimationFrame(() => detail.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    requestAnimationFrame(() => detail.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }))
   }
 
   const monthly = mode === 'month'
@@ -386,7 +387,7 @@ export default function Compare({ ds, idx, filters, basis, setBasis }: ScreenPro
                         type="button"
                         onClick={() => setSel(i)}
                         aria-pressed={on}
-                        className={`flex w-full flex-col items-end rounded-[10px] border px-3 py-2 text-right transition-colors ${
+                        className={`press flex w-full flex-col items-end rounded-[10px] border px-3 py-2 text-right ${
                           on ? 'border-graphite bg-graphite text-white' : 'border-hair bg-white text-coal hover:bg-soft'
                         }`}
                       >
@@ -825,8 +826,8 @@ function StepButton({
       disabled={disabled}
       aria-label={label}
       title={label}
-      className="grid h-8 w-8 place-items-center rounded-[9px] border border-hair2 bg-white text-coal
-                 transition-colors hover:bg-soft disabled:pointer-events-none disabled:opacity-35"
+      className="press hit grid h-8 w-8 place-items-center rounded-[9px] border border-hair2 bg-white text-coal
+                 hover:bg-soft disabled:pointer-events-none disabled:opacity-35"
     >
       <Icon name="chevron" size={15} stroke={2.2} className={dir === 'older' ? 'rotate-180' : ''} />
     </button>

@@ -16,7 +16,7 @@ export const C = {
   coal: '#18181b', // numbers and primary text
   ink2: '#3f3f46',
   stone: '#71717a', // secondary text
-  pebble: '#a1a1aa', // tertiary text, dashes, axis labels
+  pebble: '#8a8a94', // tertiary text, dashes, info marks
   // meaning colours, exactly the finance page's
   spend: '#f47230', // money out — the finance «расход» orange
   leads: '#257de0', // incoming leads — the finance «приход» blue

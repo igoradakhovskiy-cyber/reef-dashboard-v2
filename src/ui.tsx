@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { LANG_LABEL } from './config'
 import { C, STATUS, langColor, mix } from './theme'
 import { pct } from './lib/format'
+import { Spring, reducedMotion } from './lib/spring'
 
 // ------------------------------------------------------------------ icons ----
 // Thin stroke icons in the lucide manner, the set of the finance page plus the
@@ -290,6 +291,134 @@ export function Eyebrow({ children, className = '' }: { children: ReactNode; cla
 // ------------------------------------------------------------ segmented ----
 
 /**
+ * The white key under the chosen segment. It slides on a spring from wherever it
+ * is right now, so a quick second tap bends its way instead of queueing up.
+ */
+function useThumb(box: RefObject<HTMLDivElement | null>, thumb: RefObject<HTMLSpanElement | null>, value: string) {
+  const s = useRef<{ x: Spring; w: Spring } | null>(null)
+  useLayoutEffect(() => {
+    const el = box.current
+    const key = thumb.current
+    if (!el || !key) return
+    const on = el.querySelector<HTMLElement>('[aria-checked="true"]')
+    if (!on) {
+      // nothing chosen (dates typed by hand): the key fades where it stood
+      key.style.opacity = '0'
+      return
+    }
+    s.current ??= {
+      x: new Spring(0, (v) => thumb.current && (thumb.current.style.transform = `translateX(${v}px)`)),
+      w: new Spring(0, (v) => thumb.current && (thumb.current.style.width = `${v}px`)),
+    }
+    const { x, w } = s.current
+    const hidden = key.style.opacity !== '1'
+    const place = (jump: boolean) => {
+      const l = on.offsetLeft
+      const width = on.offsetWidth
+      if (jump) {
+        x.set(l)
+        w.set(width)
+      } else if (x.target !== l || w.target !== width) {
+        x.to(l, { response: 0.3 })
+        w.to(width, { response: 0.3 })
+      }
+    }
+    place(hidden || reducedMotion())
+    key.style.opacity = '1'
+    // a strip wider than its room brings the chosen segment into view
+    if (el.scrollWidth > el.clientWidth + 1)
+      el.scrollTo({
+        left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2,
+        behavior: hidden || reducedMotion() ? 'auto' : 'smooth',
+      })
+    // fonts arriving or the window changing move the segments: follow without a show
+    const ro = new ResizeObserver(() => {
+      if (x.target !== on.offsetLeft || w.target !== on.offsetWidth) place(true)
+    })
+    ro.observe(el)
+    ro.observe(on)
+    return () => ro.disconnect()
+  }, [box, thumb, value])
+}
+
+/**
+ * Marks which edges of a sideways strip hide something (`data-l`, `data-r`), and
+ * .edges in index.css fades exactly those.
+ */
+export function useEdges(ref: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const mark = () => {
+      el.toggleAttribute('data-l', el.scrollLeft > 2)
+      el.toggleAttribute('data-r', el.scrollLeft + el.clientWidth < el.scrollWidth - 2)
+    }
+    mark()
+    el.addEventListener('scroll', mark, { passive: true })
+    const ro = new ResizeObserver(mark)
+    ro.observe(el)
+    for (const c of el.children) ro.observe(c)
+    return () => {
+      el.removeEventListener('scroll', mark)
+      ro.disconnect()
+    }
+  }, [ref])
+}
+
+/**
+ * Content that unfolds under its row and folds back into it. The height runs on a
+ * spring, so a second click halfway turns it around from where it is. `clip`, not
+ * `hidden`: a scroll container here would break the sticky name columns inside.
+ */
+export function Collapse({ open, children }: { open: boolean; children: () => ReactNode }) {
+  const [shown, setShown] = useState(open)
+  const box = useRef<HTMLDivElement>(null)
+  const inner = useRef<HTMLDivElement>(null)
+  const heading = useRef(open)
+  const spring = useRef<Spring | null>(null)
+
+  useLayoutEffect(() => {
+    if (open && !shown) {
+      setShown(true)
+      return
+    }
+    const el = box.current
+    const body = inner.current
+    if (!el || !body || heading.current === open) return
+    heading.current = open
+    const s = (spring.current ??= new Spring(0, (v) => {
+      if (box.current) box.current.style.height = `${Math.max(0, v)}px`
+    }))
+    const rest = () => {
+      if (open && box.current) {
+        box.current.style.height = ''
+        box.current.style.overflowY = ''
+      }
+      if (!open) setShown(false)
+    }
+    if (reducedMotion()) {
+      s.set(open ? body.offsetHeight : 0)
+      return rest()
+    }
+    if (!el.style.height && !open) s.set(body.offsetHeight)
+    if (!el.style.height && open) s.set(0)
+    el.style.overflowY = 'clip'
+    s.to(open ? body.offsetHeight : 0, { response: 0.34, onRest: rest })
+  }, [open, shown])
+
+  useEffect(() => () => spring.current?.stop(), [])
+
+  if (!shown) return null
+  return (
+    <div ref={box} {...(!open && { inert: '' })}>
+      <div ref={inner} className="flow-root">
+        {children()}
+      </div>
+    </div>
+  )
+}
+
+/**
  * Segmented control, the finance .seg: a grey track, the chosen segment as a
  * white key. Same props as the v2 Chips so every screen kept its call.
  */
@@ -311,13 +440,36 @@ export function Chips<T extends string>({
   onFog?: boolean
 }) {
   const pad = size === 'sm' ? 'min-h-[26px] px-2.5 text-[12.5px]' : 'min-h-[28px] px-[11px] text-[13px]'
+  const box = useRef<HTMLDivElement>(null)
+  const thumb = useRef<HTMLSpanElement>(null)
+  useThumb(box, thumb, value)
+
+  // one stop for Tab, arrows move the choice — how a radio group is expected to work
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    e.preventDefault()
+    const at = options.findIndex((o) => o.value === value)
+    const next = at < 0 ? 0 : (at + step + options.length) % options.length
+    onChange(options[next].value)
+    box.current?.querySelectorAll<HTMLElement>('[role=radio]')[next]?.focus()
+  }
+  const tabStop = Math.max(0, options.findIndex((o) => o.value === value))
+
   return (
     <div
+      ref={box}
       role="radiogroup"
       aria-label={label}
-      className={`no-scrollbar inline-flex max-w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-[10px] border border-hair bg-soft p-[3px] ${className}`}
+      onKeyDown={onKeyDown}
+      className={`no-scrollbar relative inline-flex max-w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-[10px] border border-hair bg-soft p-[3px] ${className}`}
     >
-      {options.map((o) => {
+      <span
+        ref={thumb}
+        aria-hidden
+        className="absolute bottom-[3px] left-0 top-[3px] rounded-[7px] bg-white opacity-0 shadow-[0_1px_2px_rgba(0,0,0,.08),0_0_0_1px_#ececef]"
+      />
+      {options.map((o, i) => {
         const active = o.value === value
         return (
           <button
@@ -325,12 +477,11 @@ export function Chips<T extends string>({
             type="button"
             role="radio"
             aria-checked={active}
+            tabIndex={i === tabStop ? 0 : -1}
             title={o.title}
             onClick={() => onChange(o.value)}
-            className={`${pad} inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[7px] font-semibold transition-colors ${
-              active
-                ? 'bg-white text-coal shadow-[0_1px_2px_rgba(0,0,0,.08),0_0_0_1px_#ececef]'
-                : 'text-stone hover:text-coal'
+            className={`${pad} seg relative inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] font-semibold ${
+              active ? 'text-coal' : 'text-stone hover:text-coal'
             }`}
           >
             {o.label}
@@ -397,7 +548,7 @@ export function Btn({
   href?: string
   disabled?: boolean
 }) {
-  const cls = `inline-flex items-center gap-[7px] whitespace-nowrap border font-[560] transition-[background,filter] disabled:pointer-events-none disabled:opacity-40 ${
+  const cls = `inline-flex items-center gap-[7px] press whitespace-nowrap border font-[560] disabled:pointer-events-none disabled:opacity-40 ${
     sm ? 'h-[30px] rounded-[8px] px-2.5 text-[12.5px]' : 'h-9 rounded-[10px] px-3.5 text-[13.5px]'
   } ${
     primary
@@ -520,7 +671,7 @@ function Bubble({ text, anchor }: { text: string; anchor: Anchor }) {
       ref={ref}
       role="tooltip"
       style={style}
-      className="pointer-events-none fixed z-[70] w-max max-w-[min(22rem,calc(100vw-1rem))] whitespace-pre-line
+      className="tip-in pointer-events-none fixed z-[70] w-max max-w-[min(22rem,calc(100vw-1rem))] whitespace-pre-line
                  rounded-[10px] border border-hair2 bg-white px-3 py-2.5 text-[12.5px] leading-relaxed text-ink2
                  shadow-[0_12px_32px_rgba(24,24,27,.14),0_2px_6px_rgba(24,24,27,.06)]"
     >
@@ -571,7 +722,7 @@ export function InfoDot({ text }: { text: string; tone?: 'light' | 'dark' }) {
           e.preventDefault()
           anchor ? close() : open()
         }}
-        className="inline-grid shrink-0 cursor-help place-items-center align-middle text-pebble transition-colors hover:text-coal"
+        className="hit relative inline-grid shrink-0 cursor-help place-items-center align-middle text-pebble transition-colors hover:text-coal"
       >
         <Icon name="info" size={14} stroke={1.9} />
       </span>
@@ -652,12 +803,21 @@ export function Empty({ children }: { children: ReactNode }) {
 
 // ------------------------------------------------------------ small viz ----
 
+/** The coloured part of a track: a full-width bar slid into place, so only `transform` moves. */
+function Fill({ pct: p, color, radius }: { pct: number; color: string; radius: number }) {
+  return (
+    <div className="absolute inset-0 overflow-hidden" style={{ borderRadius: radius }}>
+      <div className="fill h-full" style={{ borderRadius: radius, background: color, transform: `translateX(${p - 100}%)` }} />
+    </div>
+  )
+}
+
 /** 10px meter, the finance .meter. */
 export function Meter({ value, color, max = 100, tick }: { value: number; color: string; max?: number; tick?: number }) {
   const w = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0
   return (
     <div className="relative h-2.5 rounded-[5px] bg-soft2">
-      <div className="h-full rounded-[5px] transition-[width] duration-500" style={{ width: `${w}%`, background: color }} />
+      <Fill pct={w} color={color} radius={5} />
       {tick !== undefined && max > 0 && (
         <span
           className="absolute -bottom-[3px] -top-[3px] w-[2px] rounded-[1px] bg-coal"
@@ -672,10 +832,7 @@ export function Meter({ value, color, max = 100, tick }: { value: number; color:
 export function Track({ value, max, color, className = '' }: { value: number; max: number; color: string; className?: string }) {
   return (
     <div className={`relative h-1.5 rounded-[3px] bg-soft2 ${className}`}>
-      <div
-        className="absolute inset-y-0 left-0 rounded-[3px] transition-[width] duration-500"
-        style={{ width: `${max > 0 ? Math.min(100, (Math.max(0, value) / max) * 100) : 0}%`, background: color }}
-      />
+      <Fill pct={max > 0 ? Math.min(100, (Math.max(0, value) / max) * 100) : 0} color={color} radius={3} />
     </div>
   )
 }
@@ -697,8 +854,24 @@ export function ThinBars({
   const step = 14
   const W = Math.max(1, n * step)
   const max = Math.max(1e-9, ...values)
+  // the nearest bar under the pointer, all along the strip: no dead gaps between
+  // the bars, and a finger can be drawn across them
+  const scrub = (e: PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const k = Math.min(r.width / W, r.height / height) || 1
+    const i = Math.min(n - 1, Math.max(0, Math.floor((e.clientX - r.left) / k / step)))
+    setHover({ i, x: e.clientX, y: e.clientY })
+  }
+  const end = () => setHover(null)
   return (
-    <div className="relative" onMouseLeave={() => setHover(null)}>
+    <div
+      className="relative touch-pan-y"
+      onPointerDown={tip && scrub}
+      onPointerMove={tip && scrub}
+      onPointerLeave={end}
+      onPointerCancel={end}
+      onPointerUp={(e) => e.pointerType !== 'mouse' && end()}
+    >
       <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="xMinYMid meet" className="block h-[34px] w-full" aria-hidden>
         {values.map((v, i) => {
           const h = Math.max(2, (v / max) * (height - 2))
@@ -715,18 +888,6 @@ export function ThinBars({
             />
           )
         })}
-        {tip &&
-          values.map((_, i) => (
-            <rect
-              key={'h' + i}
-              x={i * step}
-              y={0}
-              width={step}
-              height={height}
-              fill="transparent"
-              onMouseMove={(e) => setHover({ i, x: e.clientX, y: e.clientY })}
-            />
-          ))}
       </svg>
       {tip && hover && (
         <FloatTip x={hover.x} y={hover.y}>
@@ -989,7 +1150,7 @@ export function Kv({
   return (
     <div className={`grid content-start gap-[3px] rounded-[11px] border border-hair bg-soft px-[13px] py-[11px] ${className}`} style={style}>
       <div className="text-[12.5px] text-stone">{label}</div>
-      <div className="fig text-[20px] font-[640] leading-tight tracking-[-0.025em] text-coal">{value}</div>
+      <div className="fig fig-s text-[20px] font-[640] leading-tight text-coal">{value}</div>
       {sub && <div className="text-[12px] text-stone">{sub}</div>}
       {children}
     </div>
