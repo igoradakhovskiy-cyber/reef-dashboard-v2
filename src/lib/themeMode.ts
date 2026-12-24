@@ -30,43 +30,52 @@ function turnTheme(t: Theme, from: HTMLElement) {
   root.style.setProperty('--tt-far', 2 * Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 'px');
   root.dataset.turning = reducedMotion() ? 'fade' : t;
   from.style.setProperty('view-transition-name', 'theme-toggle');
-  const vt = turning = document.startViewTransition(() => paintTheme(t));
+  const vt = turning = document.startViewTransition(() => paintTheme(themeWanted)); // пока ждали кадра, могли передумать
   const done = () => { if (turning !== vt) return; turning = null; delete root.dataset.turning; from.style.removeProperty('view-transition-name'); };
   vt.ready.catch(() => {}); vt.finished.then(done, done);
 }
 
 let ttSeq = 0;
-/* Один переключатель. Бегунок едет на пружине, его можно тянуть. Луна на полпути становится затмением, затмение — солнцем. */
+/* Контур месяца: круг r, от которого откушен круг cut, сдвинутый на d вправо вверх. Чем ближе круги, тем дальше
+   рога огибают диск; когда они сомкнулись, остаётся кольцо — затмение. */
+function lunePath(r: number, cut: number, d: number) {
+  const n = (v: number) => v.toFixed(2), ring = (q: number) => `M${n(-q)} 0A${n(q)} ${n(q)} 0 1 1 ${n(q)} 0A${n(q)} ${n(q)} 0 1 1 ${n(-q)} 0Z`;
+  const u = Math.SQRT1_2;
+  if (d <= r - cut + 0.001) { const c = d * u; return ring(r) + `M${n(c - cut)} ${n(-c)}a${n(cut)} ${n(cut)} 0 1 0 ${n(2 * cut)} 0a${n(cut)} ${n(cut)} 0 1 0 ${n(-2 * cut)} 0Z`; }
+  const a = (d * d + r * r - cut * cut) / (2 * d), h = Math.sqrt(Math.max(0, r * r - a * a));
+  const p = (k: number) => `${n((a + k * h) * u)} ${n((-a + k * h) * u)}`;
+  return `M${p(1)}A${n(r)} ${n(r)} 0 1 1 ${p(-1)}A${n(cut)} ${n(cut)} 0 ${a > d ? 1 : 0} 0 ${p(1)}Z`;
+}
+/* Один переключатель. Бегунок едет на пружине, его можно тянуть. */
 export function mountThemeToggle(btn: HTMLButtonElement) {
-  const id = 'tt' + (++ttSeq), rays = [0, 45, 90, 135, 180, 225, 270, 315];
-  const lines = (a: number, b: number) => rays.map((r) => `<line x1="0" y1="${-a}" x2="0" y2="${-b}" transform="rotate(${r})"/>`).join('');
+  const id = 'tt' + (++ttSeq);
   btn.type = 'button'; btn.classList.add('tt');
   btn.setAttribute('role', 'switch'); btn.setAttribute('aria-label', 'Тёмная тема');
-  btn.innerHTML = `<span class="tt-night"></span><span class="tt-day"></span><span class="tt-rim"></span><span class="tt-rim tt-rim-day"></span>
-<svg class="tt-i tt-sun" viewBox="-12 -12 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle r="4.4"/>${lines(8.4, 10.6)}</svg>
-<svg class="tt-i tt-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z"/></svg>
-<span class="tt-thumb"><span class="tt-lens"></span><span class="tt-lens tt-lens-day"></span>
-<svg viewBox="-13 -13 26 26" aria-hidden="true"><defs>
-<radialGradient id="${id}g"><stop offset=".42" stop-color="#ffc983" stop-opacity=".75"/><stop offset="1" stop-color="#ffb765" stop-opacity="0"/></radialGradient>
-<radialGradient id="${id}s"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#ffe9c9" stop-opacity=".85"/><stop offset="1" stop-color="#ffc983" stop-opacity="0"/></radialGradient>
-<mask id="${id}m" maskUnits="userSpaceOnUse" x="-13" y="-13" width="26" height="26"><rect x="-13" y="-13" width="26" height="26" fill="#fff"/><circle data-p="cut" fill="#000"/></mask></defs>
-<circle data-p="glow" r="13" fill="url(#${id}g)"/><circle data-p="lit" r="7" mask="url(#${id}m)"/>
-<circle data-p="disc"/><g data-p="rays" stroke="#38312c" stroke-width="1.9" stroke-linecap="round">${lines(7.6, 9.6)}</g>
-<circle data-p="spark" cx="4.7" cy="-4.7" r="3.6" fill="url(#${id}s)"/></svg></span>`;
+  const LINE = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+  const RAYS = [0, 45, 90, 135, 180, 225, 270, 315].map((r) => `<path d="M0-7.5v-2" transform="rotate(${r})"/>`).join('');
+  btn.innerHTML = `<span class="tt-c tt-sun"><svg viewBox="-12 -12 24 24" ${LINE} aria-hidden="true"><circle r="4"/>${RAYS}</svg></span>
+<span class="tt-c tt-moon"><svg viewBox="-12 -12 24 24" ${LINE} aria-hidden="true"><path d="${lunePath(8.6, 8.6, 8.18)}"/></svg></span>
+<span class="tt-thumb"><svg viewBox="-12 -12 24 24" ${LINE} aria-hidden="true"><defs>
+<radialGradient id="${id}g"><stop offset=".36" stop-color="#ffbe73" stop-opacity=".7"/><stop offset="1" stop-color="#ffbe73" stop-opacity="0"/></radialGradient>
+<radialGradient id="${id}s"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#ffe9c9" stop-opacity=".8"/><stop offset="1" stop-color="#ffbe73" stop-opacity="0"/></radialGradient></defs>
+<circle data-p="glow" r="19" fill="url(#${id}g)" stroke="none"/><circle data-p="disc" r="7.6" fill="#0b0b0d" stroke="none"/>
+<path data-p="lune" fill="currentColor" fill-rule="evenodd"/><g data-p="rays">${RAYS}</g>
+<circle data-p="spark" cx="5" cy="-5" r="5" fill="url(#${id}s)" stroke="none"/></svg></span>`;
   const part: Record<string, SVGElement> = {}; btn.querySelectorAll<SVGElement>('[data-p]').forEach((n) => { part[n.dataset.p!] = n; });
+  const cells = btn.querySelectorAll<HTMLElement>('.tt-c'), travel = () => cells[1].offsetLeft - cells[0].offsetLeft;
   const ease = (a: number, b: number, v: number) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
   const put = (n: SVGElement, o: Record<string, string | number>) => { for (const [k, v] of Object.entries(o)) n.setAttribute(k, typeof v === 'number' ? v.toFixed(3) : v); };
 
   let goal = themeNow();
   const x = new Spring(goal === 'dark' ? 1 : 0, (v) => {
-    const night = ease(0.62, 1, v), day = 1 - ease(0, 0.38, v), ecl = 1 - Math.max(night, day);
-    btn.style.setProperty('--x', v.toFixed(4)); btn.style.setProperty('--n', ease(0.12, 0.42, v).toFixed(4));
-    put(part.cut, { cx: 3.5 * night, cy: -2.9 * night, r: 6.2 - 0.3 * night });
-    put(part.lit, { fill: `color-mix(in srgb, #fdf9f4 ${(night * 100).toFixed(1)}%, #ffd6a0)`, opacity: 1 - ease(0, 0.6, day) });
-    put(part.disc, { r: 6.2 - 1.7 * day, fill: `color-mix(in srgb, #38312c ${(day * 100).toFixed(1)}%, #0b0908)`, opacity: 1 - ease(0, 0.7, night) });
-    put(part.rays, { opacity: ease(0.35, 1, day), transform: `rotate(${(1 - day) * -40}) scale(${0.72 + 0.28 * day})` });
-    put(part.glow, { opacity: 0.9 * ecl }); put(part.spark, { opacity: ease(0.75, 1, ecl) });
-    // темнеет сразу, а светлеет, когда затмение прошло середину
+    const night = ease(0.6, 1, v), day = 1 - ease(0, 0.4, v), ecl = 1 - Math.max(night, day);
+    btn.style.setProperty('--x', v.toFixed(4)); btn.style.setProperty('--n', (ease(0.12, 0.42, v) * 100).toFixed(1) + '%');
+    const r = 7.6 + night - 3.6 * day;
+    put(part.lune, { d: lunePath(r, r - 0.9 * ecl, 8.18 * night), 'fill-opacity': ecl, stroke: `color-mix(in srgb, #ffd9a6 ${(ecl * 100).toFixed(1)}%, currentColor)`, 'stroke-width': 1.8 - 0.7 * ecl, transform: `rotate(${-24 * night * (1 - night) * 4})` });
+    put(part.lune, { fill: `color-mix(in srgb, #ffd9a6 ${(ecl * 100).toFixed(1)}%, currentColor)` });
+    put(part.disc, { r: r, opacity: ecl }); put(part.glow, { opacity: ecl }); put(part.spark, { opacity: ease(0.7, 1, ecl) });
+    put(part.rays, { opacity: ease(0.25, 0.9, day), transform: `rotate(${-45 * (1 - day)}) scale(${0.6 + 0.4 * day})` });
+    // темнеет сразу, а светлеет, когда бегунок прошёл середину
     if (themeWanted !== goal && (goal === 'dark' ? v > 0.06 : v < 0.52)) turnTheme(goal, btn);
   }, 0.002);
   const show = () => btn.setAttribute('aria-checked', String(goal === 'dark'));
@@ -78,30 +87,32 @@ export function mountThemeToggle(btn: HTMLButtonElement) {
   };
   x.set(x.value); show();
 
+  const life = new AbortController(); // снятая кнопка отпускает всё, что слушала
+  const on = <K extends keyof HTMLElementEventMap>(type: K, fn: (e: HTMLElementEventMap[K]) => void) => btn.addEventListener(type, fn, { signal: life.signal });
   let held: { id: number; at: number; x: number } | null = null, moved = false, trail: { t: number; x: number }[] = [];
-  btn.addEventListener('pointerdown', (e) => { if (e.button !== 0 || held) return; moved = false; held = { id: e.pointerId, at: e.clientX, x: x.value }; trail = [{ t: performance.now(), x: e.clientX }]; });
-  btn.addEventListener('pointermove', (e) => {
+  on('pointerdown', (e) => { if (e.button !== 0 || held) return; moved = false; held = { id: e.pointerId, at: e.clientX, x: x.value }; trail = [{ t: performance.now(), x: e.clientX }]; });
+  on('pointermove', (e) => {
     if (!held || e.pointerId !== held.id) return;
-    const dx = e.clientX - held.at, span = btn.offsetWidth * 36 / 78;
+    const dx = e.clientX - held.at, span = travel();
     if (!moved) { if (Math.abs(dx) < 4) return; moved = true; btn.setPointerCapture(e.pointerId); held.at = e.clientX; held.x = x.value; goal = themeWanted; return; }
     let v = held.x + dx / span;
-    if (v < 0) v = -rubberband(-v, 0.3); else if (v > 1) v = 1 + rubberband(v - 1, 0.3);
+    if (v < 0) v = -rubberband(-v, 0.06); else if (v > 1) v = 1 + rubberband(v - 1, 0.06);
     trail.push({ t: performance.now(), x: e.clientX }); if (trail.length > 8) trail.shift();
     x.set(v);
   });
   const drop = (e: PointerEvent) => {
     if (!held || e.pointerId !== held.id) return; held = null;
     if (!moved) return;
-    const now = performance.now(), r = trail.filter((s) => now - s.t < 90), a = r[0], b = r[r.length - 1], span = btn.offsetWidth * 36 / 78;
+    const now = performance.now(), r = trail.filter((s) => now - s.t < 90), a = r[0], b = r[r.length - 1], span = travel();
     const v = a && b && b.t > a.t ? (b.x - a.x) / (b.t - a.t) * 1000 / span : 0;
     go(x.value + project(v, 0.99) > 0.5 ? 'dark' : 'light', v);
     setTimeout(() => { moved = false; }, 0);
   };
-  btn.addEventListener('pointerup', drop); btn.addEventListener('pointercancel', drop);
-  btn.addEventListener('click', () => { if (!moved) go(goal === 'dark' ? 'light' : 'dark'); });
+  on('pointerup', drop); on('pointercancel', drop);
+  on('click', () => { if (!moved) go(goal === 'dark' ? 'light' : 'dark'); });
   const follow = (t: Theme) => { if (goal !== t) { goal = t; show(); x.set(t === 'dark' ? 1 : 0); } };
   themeListeners.add(follow);
-  return () => { x.stop(); themeListeners.delete(follow); };
+  return () => { life.abort(); x.stop(); themeListeners.delete(follow); };
 }
 /* тему сменили не здесь: в системе или в соседней вкладке */
 function followTheme(t: Theme) { themeWanted = t; paintTheme(t); }

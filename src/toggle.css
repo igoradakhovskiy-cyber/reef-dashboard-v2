@@ -1,37 +1,32 @@
-/* ---------- переключатель темы: стеклянная капсула, внутри — затмение ----------
-   Всё, что на нём видно, считается из двух чисел: --x — где бегунок (0 — день, 1 — ночь),
-   --n — сколько в стекле ночи. Их пишет скрипт, поэтому движение можно перехватить пальцем в любой точке. */
+/* ---------- переключатель темы ----------
+   Брат переключателя потоков: та же подложка, рамка и бегунок, те же штриховые иконки. Два числа пишет скрипт:
+   --x — где бегунок (0 — день, 1 — ночь), --n — сколько в цветах ночи. Своя пара цветов нужна, чтобы кнопка
+   меняла тон плавно, вместе с бегунком, а не в тот миг, когда сменилась страница. */
 .tt {
-  --h: 34px;
-  --u: calc(var(--h) / 34);
-  position: relative; flex: none; display: block; box-sizing: border-box; padding: 0; border: 0; cursor: pointer;
-  width: calc(var(--u) * 78); height: var(--h); border-radius: 999px; background: #0e0c0b;
-  touch-action: pan-y; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; isolation: isolate;
+  --x: 0; --n: 0%;
+  --t-track: color-mix(in srgb, #202024 var(--n), #f5f5f6); --t-rule: color-mix(in srgb, #26262b var(--n), #ececef);
+  --t-thumb: color-mix(in srgb, #36363c var(--n), #ffffff);
+  --t-ink: color-mix(in srgb, #f4f4f5 var(--n), #18181b); --t-muted: color-mix(in srgb, #a1a1aa var(--n), #71717a);
+  position: relative; flex: none; display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; cursor: pointer;
+  background: var(--t-track); border: 1px solid var(--t-rule); color: var(--t-muted);
+  touch-action: pan-y; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
 }
-.tt.tt-m { --h: 30px; display: none; } /* в шапке телефона, где верхней полосы нет */
-@media (max-width: 899.98px) { .tt.tt-m { display: block; } }
-.tt::before { content: ""; position: absolute; inset: -7px 0; } /* касание ловится и чуть выше, и чуть ниже */
-.tt > span, .tt > svg { position: absolute; pointer-events: none; }
-.tt-night, .tt-day { inset: 0; border-radius: inherit; overflow: hidden; }
-/* шлифованный металл под стеклом: ночью — тёплый отсвет в черноте, днём — светлый */
-.tt-night { background: radial-gradient(90% 130% at 0% 100%, #8b796a 0%, rgba(92, 78, 67, .5) 34%, transparent 66%), radial-gradient(70% 90% at 100% 0%, #4d4239 0%, transparent 60%), #0e0c0b; }
-.tt-day { background: radial-gradient(80% 130% at 6% 0%, #fff 0%, rgba(255, 255, 255, 0) 62%), radial-gradient(80% 120% at 100% 100%, #cdc5be 0%, transparent 62%), linear-gradient(115deg, #efe7e0, #dcd5cf 46%, #f3efeb); opacity: calc(1 - var(--n)); }
-/* кромка стекла: свет сверху и снизу, тень внутри */
-.tt-rim { inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 34%, transparent), inset 0 1px 1.5px rgba(255, 255, 255, .35), inset 0 -1px 1px rgba(255, 255, 255, .18), inset 0 3px 8px rgba(0, 0, 0, .22); }
-.tt-rim-day { opacity: calc(1 - var(--n)); box-shadow: inset 0 0 0 1px rgba(92, 80, 70, .3), inset 0 1.5px 3px rgba(74, 62, 52, .24), inset 0 -1px 1px #fff; }
-.tt-i { top: 50%; width: calc(var(--u) * 14); height: calc(var(--u) * 14); margin-top: calc(var(--u) * -7); }
-.tt-sun { left: calc(var(--u) * 13); color: #e9e2db; opacity: calc((var(--x) - .62) * 2.4); }
-.tt-moon { right: calc(var(--u) * 13); color: #5b5149; opacity: calc((.38 - var(--x)) * 2.4); }
-.tt-thumb {
-  left: calc(var(--u) * 2.5); top: calc(var(--u) * 2.5); width: calc(var(--u) * 37); height: calc(var(--u) * 29); border-radius: 999px;
-  transform: translateX(calc(var(--x) * var(--u) * 36)); transition: scale .35s cubic-bezier(.22, 1, .36, 1);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, .3), 0 0 1px rgba(0, 0, 0, .4);
-}
-.tt:active .tt-thumb { scale: 1.05; transition-duration: .09s; }
-.tt-thumb > * { position: absolute; inset: 0; border-radius: inherit; }
-.tt-lens { background: radial-gradient(80% 60% at 72% 100%, rgba(196, 176, 158, .5), transparent 70%), radial-gradient(70% 55% at 28% 0%, rgba(255, 255, 255, .2), transparent 72%), linear-gradient(180deg, #2f2b29, #171514 55%, #26211e); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2), inset 0 1.5px 1.5px rgba(255, 255, 255, .42), inset 0 -1.5px 2px rgba(255, 236, 214, .5); }
-.tt-lens-day { opacity: calc(1 - var(--n)); background: radial-gradient(80% 60% at 72% 100%, rgba(255, 255, 255, .85), transparent 70%), radial-gradient(70% 55% at 28% 0%, #fff, transparent 74%), linear-gradient(180deg, #ddd6d0, #cbc3bc 55%, #e2dbd5); box-shadow: inset 0 0 0 1px rgba(96, 84, 74, .34), inset 0 1.5px 1.5px #fff, inset 0 -1.5px 2px #fff; }
-.tt-thumb > svg { inset: auto; left: 50%; top: 50%; width: calc(var(--u) * 26); height: calc(var(--u) * 26); margin: calc(var(--u) * -13) 0 0 calc(var(--u) * -13); overflow: visible; }
+.tt.tt-m { display: none; } /* в шапке телефона, где верхней полосы нет */
+@media (max-width: 899.98px) { .tt.tt-m { display: inline-flex; } }
+.tt::before { content: ""; position: absolute; inset: -5px 0; } /* касание ловится и чуть выше, и чуть ниже */
+.tt > * { pointer-events: none; }
+.tt-thumb { position: absolute; left: 3px; top: 3px; bottom: 3px; width: 32px; border-radius: 7px; background: var(--t-thumb); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--t-rule); transform: translateX(calc(var(--x) * 34px)); }
+.tt-c { position: relative; width: 32px; height: 28px; display: grid; place-items: center; transition: scale .35s var(--ease-settle); }
+.tt:active .tt-c { scale: .95; transition-duration: .09s; }
+.tt-c svg { width: 16px; height: 16px; }
+/* тихие иконки по краям гаснут, когда к ним подъезжает бегунок: его собственная иконка занимает их место */
+.tt-sun { opacity: calc((var(--x) - .62) * 2.7); }
+.tt-moon { opacity: calc((.38 - var(--x)) * 2.7); }
+/* в бегунке: месяц смыкается в кольцо затмения, кольцо раскрывается солнцем */
+.tt-thumb svg { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; overflow: visible; color: var(--t-ink); transition: scale .35s var(--ease-settle); }
+.tt:active .tt-thumb svg { scale: .95; transition-duration: .09s; }
+
+@media (prefers-contrast: more) { .tt { border-color: var(--color-hair); } }
 
 /* свет расходится от переключателя по странице, а темнота — это тот же свет, который в него возвращается */
 @property --tt-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
